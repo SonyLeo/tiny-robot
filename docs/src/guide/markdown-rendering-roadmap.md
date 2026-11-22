@@ -671,11 +671,11 @@ git diff --check
 | R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                            |
 | R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案 |
 | R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                |
-| R3   | 进行中   | 内建 URL 边界及 iframe 资源请求 CSP 已有 Chromium/WebKit 证据；meta refresh 自导航仍发出请求，SEC04/G2 未通过；raw HTML 全路径、依赖审查和策略决策仍待做         |
-| R4   | 进行中   | gallery 键盘行为与复制状态已有源码 CT；视觉 token 表、真实 Bubble 校准、axe/读屏人工走查及三人盲评尚待                                                           |
-| R5   | 进行中   | 已建立 Chromium parser microbenchmark 初始基线；端到端预算、浏览器渲染/资源量测和优化仍待                                                                        |
+| R3   | 进行中   | 内建 URL/raw HTML 修复及 Mermaid 11.16.1 有 focused CT；meta refresh/用户导航仍发请求，KaTeX 条件公告与输入资源边界未结案，SEC04/G2 未通过                       |
+| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；WebKit gallery 修复通过 focused 回归；视觉 token 表、真实 Bubble 校准、axe/读屏人工走查及三人盲评尚待                    |
+| R5   | 进行中   | 已建立 Node parser microbenchmark 初始基线；端到端预算、浏览器渲染/资源量测和优化仍待                                                                            |
 | R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                     |
-| R7   | 待执行   | CI 补齐、同候选构建/打包消费验收                                                                                                                                 |
+| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；WebKit 全量含 Shiki 差异及缺失截图基线，云 runner 与 tarball consumer 未通过                                        |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                               |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
@@ -693,7 +693,7 @@ git diff --check
 - 新增 `markdownItAdapter` 实际 parser 调用测试：有序列表 start、任务项、GFM 表格对齐样式、围栏代码文本/语言/源码位置、嵌套 inline 语义及受支持标签、关闭 HTML 时的字面文本、math/footnote 开关、video 允许属性与 thinking/artifact 节点映射。表格对齐在当前节点映射中以 `style: text-align:*` 表示，测试按实际消费者契约断言；没有把 parser 节点私有形状扩大为公开 API。
 - 覆盖率范围显式拆成两套配置：`test:markdown:core:coverage` 对四个高风险 stream 算法、`parser/markdownItAdapter.ts` 和 `utils/url.ts` 逐文件执行 lines/statements/functions 95%、branches 90%（`perFile: true`）；`test:markdown:unit:coverage` 对当前纳入的 stream + parser adapter + URL 源码执行整体逻辑线 80%、分支 75%、函数 90%、语句 80%。核心 gate 不改变阈值或排除规则，六个高风险文件均已达到逐文件门槛；没有通过降低核心阈值或宽泛排除 parser 来获得通过。
 - 独立验收：`pnpm -F @opentiny/tiny-robot test:markdown:unit:coverage`（6 个文件、108 passed；范围阈值通过）；`pnpm -F @opentiny/tiny-robot test:markdown:core:coverage`（6 个文件、108 passed，`perFile: true` 逐文件 95/90 gate 通过）；`pnpm -F @opentiny/tiny-robot type-check`（通过）；`pnpm -F tiny-robot-test exec vue-tsc --noEmit`（通过）；phase1 + static CT（10 passed）；`git diff --check`（通过）。
-- 独立检视结论：测试对照当前实现和 renderer 消费节点形状；adapter 不做生产代码修改。表格对齐、HTML literal、列表 start 与 task list 同时由已有 CT 或新增 parser contract 保护。URL 防护实际由 MarkdownIt/DOMPurify/浏览器最终 DOM 多层完成，暂不抽出重复 allowlist；异步 parse/highlight 的 mounted/unmounted 与旧 Promise 竞态由具备浏览器生命周期的 CT 验证更合适。`highlightRequestGuard.ts` 已是独立纯函数；无需新增与其几行实现一一对应的镜像测试，关键结果仍须由实际消费者时序断言保护。
+- 独立检视结论：测试对照当前实现和 renderer 消费节点形状；adapter 不做生产代码修改。表格对齐、HTML literal、列表 start 与 task list 同时由已有 CT 或新增 parser contract 保护。R1b 时未抽出 URL allowlist；后续 R3b 在 adapter/props 最终渲染路径确认真实缺口后增加集中 URL 校验。不能沿用初期审查替代该修复；异步 parse/highlight 的 mounted/unmounted 与旧 Promise 竞态由具备浏览器生命周期的 CT 验证更合适。`highlightRequestGuard.ts` 已是独立纯函数；无需新增与其几行实现一一对应的镜像测试，关键结果仍须由实际消费者时序断言保护。
 - 状态：R1b 已验收并提交；R1 剩余工作限定为按缺陷审查 URL 多层契约和确认 async request guard 的 unit 边界，不因此阻塞已有明确的浏览器契约。R1 整体及 R0 均未完成。
 
 ### R1c/R1d 记录（2026-11-23）：流式切片不变量与纯工具契约
@@ -707,7 +707,7 @@ git diff --check
 - R1e adapter 补充公共 parser 输入语义后，主 Agent 独立全量复跑为 97.05% statements/lines、90.74% branches、100% functions；adapter 达到阶段 95/90 门槛。整体 unit scope 为 97.84/94.97/98.8%，核心 stream scope 为 98.28/96/100。少量未覆盖 token 防御分支无法由正常 Markdown 输入生成，保留为合理不可达项，不构造私有 token 假测。新增 Vue runtime wrapper 的逐文件覆盖仍需 R2/R7 评估其 CT 证据是否充分。
 - R0 demo Playwright runner 固定到 1.62.0，与 CT runner/adapter 版本一致；显式选 Chromium，保留本地 channel 覆盖。demo 2 项测试、type-check、build 通过。Playwright 浏览器 revision 随 runner 固定；仓库依赖可复现策略仍未解决，因此 R0 不结案。
 - R2b 的 highlight failure CT 验证 current reject 后精确源码可读、错误旧 HTML 不残留、后续成功恢复、stale reject 不影响新结果及卸载不泄漏；主 Agent 独立复跑 phase1 CT 6 passed，test vue-tsc 通过。
-- R5 初始微基准（2026-11-23）：`TINY_ROBOT_MARKDOWN_BENCH=1 pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase2.spec.ts -g 'opt-in parser benchmark report'` 通过。Playwright Chromium、macOS Darwin、Node v22.23.4；每档 2 次 warmup + 7 次计时；markdownItAdapter.parse median：1K **0.296ms**、10K **0.534ms**、20K **0.687ms**。原始样本暂存 `/tmp/markdown-r5-parser-baseline.log`；该数字仅为 parser 微基准，不含 Vue/DOM 更新、浏览器帧、流式调度、懒加载或生产 bundle，不构成性能 SLO。正式性能预算仍须在同一 reference machine 记录端到端 p50/p95、初次文本可见和请求图后由维护者冻结。
+- R5 初始微基准（2026-11-23）：`TINY_ROBOT_MARKDOWN_BENCH=1 pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase2.spec.ts -g 'opt-in parser benchmark report'` 通过。量测在 Playwright 的 Node worker 内执行，并非浏览器执行上下文；macOS Darwin、Node v22.23.4；每档 2 次 warmup + 7 次计时；markdownItAdapter.parse median：1K **0.296ms**、10K **0.534ms**、20K **0.687ms**。原始样本暂存 `/tmp/markdown-r5-parser-baseline.log`；该数字仅为 parser 微基准，不含 Vue/DOM 更新、浏览器帧、流式调度、懒加载或生产 bundle，不构成性能 SLO。正式性能预算仍须在同一 reference machine 记录端到端 p50/p95、初次文本可见和请求图后由维护者冻结。
 - 发现并登记：preview `defaultHeight` 曾将负数/NaN 透传，srcdoc 字符串测试也不能证明 iframe 网络隔离；这些缺口由 R3a 收口。
 
 ### R3a 记录（2026-11-23）：HTML Preview 默认隔离与资源边界
@@ -715,10 +715,10 @@ git diff --check
 - 默认 sandbox 收窄为 `allow-scripts`，保留已有 inline helper/preview script 与 auto-height，同时保持 opaque origin；forms、modals、popups、same-origin、top navigation 等宿主权限不可由自定义字符串恢复。自定义配置只保留 `allow-scripts`、`allow-downloads`、`allow-orientation-lock`、`allow-pointer-lock`、`allow-presentation`，未知 token 丢弃。
 - srcdoc 使用固定合法 shell，并在其 head 首位注入 CSP：`default-src 'none'`，仅 `script-src 'unsafe-inline'` 与 `style-src 'unsafe-inline'`；img、media、font、外部 script/style、connect、object、frame、child、worker、manifest 和 form action 均禁止。`frame-ancestors` 未放入 meta CSP，因为该指令在 meta 中无效；iframe opaque sandbox 负责宿主隔离。真实 CT 证实 meta refresh 仍可产生 iframe 导航请求，因此本阶段只通过资源请求隔离，SEC04 完整网络隔离与 G2 继续未通过。
 - 默认高度和配置高度归一化为有限整数 `120..1200px`，auto-height 消息使用同一上限；恶意负数、NaN、Infinity、超大配置和超大内容均有回归。
-- 新增真实 Chromium/WebKit CT：`page.route('**/*')` 观测并阻断 `/canary/` 请求，fixture 覆盖图片、音频、视频、stylesheet、外部 script、fetch 和 form，确认请求数为零；验证 inline script、parent DOM/top navigation/popup 阻断、合法 auto-height 和跨实例 postMessage 隔离。主 Agent 独立复跑 Chromium 3 passed、WebKit 3 passed。
+- 新增真实 Chromium/WebKit CT：`page.route('**/*')` 观测并阻断 `/canary/` 请求，fixture 覆盖图片、音频、视频、stylesheet、外部 script、fetch 和 form，确认请求数为零；验证 inline script、parent DOM/top navigation/popup 阻断、合法 auto-height 和跨实例 postMessage 隔离。主 Agent 后续独立复跑 Chromium code/HTML + copy 17 passed；WebKit 安全 focused 6 passed，另含 head 前恶意 script/img、注释伪 head、显式空 sandbox 与 meta refresh 导航边界用例。
 - 默认高度、内容报告高度负值/NaN/Infinity/超大值均受限；unit/CT 对照 `120..1200px` 区间。设计文档明确 meta CSP 不依赖无效的 `frame-ancestors`。
-- 主 Agent 独立复跑组件 type-check、test vue-tsc、HTML Preview unit 及 R1 全量 unit/core coverage、diff check 均通过。未运行组件生产 build/tarball consumer，R3a 子阶段通过但 R3 和 G2 仍进行中。
-- 状态：R1c/R1d/R1e、R2a/R2b 和 R3a 子阶段验收通过；R0–R3 整体均未全部完成，R4–R8 待执行。
+- 主 Agent 独立复跑组件 type-check、test vue-tsc、HTML Preview unit 及 R1 全量 unit/core coverage、diff check 均通过。组件生产 build 已通过；尚未对最终候选运行 tarball consumer，不能据构建成功宣称发布包消费已验证。R3a 资源边界修正提交 `4b66b9f67`；SEC04/G2 自导航策略仍未通过。
+- 状态：R3a 资源请求/权限/高度子项通过；SEC04/G2 自导航策略未通过，R3 整体仍进行中。R4/R5 已开始，R6–R8 尚未完成。
 
 ### R3b 记录（2026-11-23）：内建节点 URL 最终边界
 
@@ -728,6 +728,21 @@ git diff --check
 - 红灯先行的 URL CT 覆盖 Chromium/WebKit：adapter 恶意 `href/src/poster`、citation URL、componentProps 覆盖、事件执行观察，以及普通 `https/mailto/relative`、安全 raster data URL。Chromium 3 passed、WebKit 3 passed；URL unit 44 passed，单文件 coverage 为 99.12% statements/lines、98.11% branches、100% functions，达到 URL 核心 95/90 门槛。Markdown unit 全量 coverage 现为 108 passed，97.9% statements/lines、95.06% branches、98.87% functions、97.9% lines；URL 文件已加入显式 coverage include。
 - 状态：R3b 内建 URL 修复与浏览器回归通过；R3/G2 仍需继续完成其他安全路径、依赖审查和最终候选验收。
 
+### R3d 记录（2026-11-23）：Mermaid 11.16.1 安全修复评估
+
+- 将 `packages/components/package.json` 的 Mermaid 从 `11.15.0` 精确升级到 `11.16.1`；未修改 KaTeX、root override、其他 manifest 或 tracked lock 策略。`pnpm install` 完成后，本地解析为 Mermaid `11.16.1`，Mermaid 内部仍解析 KaTeX `0.16.47`。
+- 新增独立 Mermaid CT：默认关闭与动态加载；flowchart/sequence；architecture 正常语法及公告中的 `__proto__` payload；有限 XY chart/radar 语法；themeCSS sibling 边界；light/dark 主题、preview/source 切换与错误回退契约。Chromium **6 passed**，WebKit **6 passed**。有限 XY/radar fixture 只证明兼容渲染，不构成 DoS 安全证明；无限循环/超大 ticks payload 不进入主 Node/test 进程，需独立有界 browser job 才能验证。
+- `pnpm audit --prod` 对 Mermaid 相关公告复核：GHSA-c4c3-pg64-4m4v、GHSA-6x64-9x62-f2gx、GHSA-3rrr-jr9j-h3q3、GHSA-2v8p-3f2j-5mp7、GHSA-rhh3-jpg6-66xh 均不再出现；KaTeX GHSA-238p-pmpm-9mq7 仍存在，命中直接 KaTeX `0.17.0` 和 Mermaid 传递 KaTeX `0.16.47`，本阶段不 override、不升级。
+- 组件 `vue-tsc --noEmit` 与生产 build 通过。剩余风险：KaTeX 条件性原型污染公告、Mermaid DoS 的隔离长耗时验证，以及完整最终候选的依赖/产物/业务门禁仍未结案。
+- 状态：Mermaid 最小升级子阶段通过；R3/SEC08 继续进行中。
+
+### R3c 记录（2026-11-23）：raw HTML inline 安全边界
+
+- 审计确认 `html-inline` 经 `sanitizeMarkdownHtmlElement` 先用 DOMPurify 过滤标签和属性，再交给 Vue `h` 创建元素；`html-inline-raw` 与 `html-block` 经 `sanitizeMarkdownHtml` 后才进入 `innerHTML`。同时发现被净化器拒绝的 `html-inline` 原先返回 `undefined`，会被 `renderNode` 的通用 fallback 再次按原始 tag 创建；现在返回 Vue comment vnode，阻止 `script`、`iframe`、`object` 被重建。受信 parser adapter 仍被视为扩展边界，但其返回节点也经过内建 raw HTML 净化。
+- 独立 CT 覆盖三条实际路径：普通 Markdown inline `<span>/<a>/<img>`；受信 adapter 返回 `html-inline`（恶意事件属性、危险 href）及 `html-inline-raw`（script 与安全 mark）；前一条已有 block raw HTML fixture 继续覆盖脚本、SVG/MathML、iframe/object、事件属性和危险协议。每条均断言安全语义保留、危险元素/属性/协议不存在，且 `window` canary 未执行。
+- 红灯验证曾恢复 `undefined` 路径，adapter 的恶意 `script/iframe/object` 实际进入 DOM（三个元素均出现）；修复后 Chromium 独立 raw HTML security spec 3 passed，WebKit 3 passed。组件与测试包类型检查、格式检查通过。该证据只覆盖上述 inline/raw adapter fixture，不等于全部 DOMPurify 配置、复杂嵌套或受信自定义 Vue hook 的全面安全证明；依赖审计和其余 SEC01/SEC02 边界仍待 R3 收口。
+- 状态：R3c 子项通过，R3/G2 仍进行中。
+
 ### R4b 记录（2026-11-23）：代码复制状态反馈
 
 - 代码复制控件保留原有图标与 tooltip；增加始终挂载的 `role="status"`、`aria-live="polite"`、`aria-atomic="true"` 隐藏状态区，成功播报 `Copied`，失败播报 `Copy failed. Try again.`，不改变工具栏布局。
@@ -735,6 +750,23 @@ git diff --check
 - task list checkbox 保持只读展示语义：继续使用 `disabled`、`tabindex=-1` 和非交互样式，避免 AI 输出被误编辑；移除原先会把状态从无障碍树隐藏的 `aria-hidden`，并为未完成/已完成项提供对应的 `aria-label`。Chromium/WebKit static CT 均通过，覆盖 checked、disabled、名称和非焦点序列。
 - 主 Agent 独立复跑 Chromium code/HTML Preview + copy 17 passed；WebKit 独立 focused Preview 6 passed、URL 3 passed、copy 2 passed。WebKit 较宽套件另有既有 Shiki v3 notation diff 转换断言失败，保持记录，不归因于本阶段改动。
 - 状态：复制反馈子项通过；R4 整体仍需完成节点视觉规范、主题/宽度校准、Bubble 实例对齐、键盘/读屏人工验收和三人盲评。
+
+### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
+
+- 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败会阻断并保留报告。
+- source CT 与 demo E2E 明确使用 Vite 源码 alias；组件和 demo build 仅验证构建边界，不冒充 dist/tarball consumer。`scripts/test-package-consumer.mjs` 尚未纳入本 workflow，后续作为独立消费者门禁执行。
+- CI 使用 Node 20、pnpm 9.15.0 和显式 pnpm store cache；仓库未跟踪 `pnpm-lock.yaml`，因此仍使用 `--no-frozen-lockfile`，依赖可复现性限制通过 notice 记录，未在本阶段修改全仓依赖策略。触发路径覆盖 components、svgs、kit、test 和 markdown-demo，避免主题、图标及 workspace 依赖变化漏跑。
+- 本地静态验收：YAML 解析、5 job 唯一性、Prettier 和 `git diff --check` 通过；Markdown CT discovery 为 75 tests/14 files，demo discovery 为 2 tests/1 file。unit/core coverage、类型检查、`build:svgs`、components build、demo build 及 demo E2E 2 passed；完整 CI cloud runner 尚未执行，dist consumer 和完整 WebKit job 仍待主 Agent 串行验收。
+- 主 Agent 对当前来源码候选完整 Chromium source CT 独立复跑 75 项，其中 74 passed、1 项默认关闭的 opt-in parser benchmark skipped。WebKit 完整复跑 75 项：70 passed、1 项同一 opt-in benchmark skipped、4 failed，其中 Shiki v3 diff 转换断言 1 项、当前仓库没有 WebKit 对应像素快照的 baseline 截图 2 项、gallery Escape 在 WebKit Teleport 缩略图点击后焦点留于 body 的行为 1 项。gallery Escape 已按实际焦点行为修复并 focused Chromium/WebKit 验收；三个新生成 WebKit 截图只用于诊断，未纳入基线。全量 WebKit lane 尚未重跑，因此 R7 未通过。
+
+### SEC08 依赖审查初始记录（2026-11-23，未结案）
+
+- `pnpm -F @opentiny/tiny-robot list --depth=0` 与本地安装的 manifest 交叉核实：markdown-it 14.3.3、DOMPurify 3.4.18、KaTeX 0.17.0、Mermaid 11.15.0（后由 R3d 精确升级至 11.16.1）、Shiki/transformers 2.5.0、Highlight.js 11.12.0、markdown-it-footnote 4.0.0、unicode-segmenter 0.14.5。这是本机当时解析结果，不代表 peer range 消费者或未来 CI 必然安装同版本。`pnpm-lock.yaml` 存在于本地但被 Git 忽略，尚无提交的锁文件保证。
+- 上述直接依赖 manifest 的许可证依次为 MIT、`MPL-2.0 OR Apache-2.0`、MIT、MIT、MIT、BSD-3-Clause、MIT、MIT；尚未完成所有传递依赖与发布产物的许可证清单审查。
+- 主 Agent 实跑 `pnpm audit --prod --json`，全 workspace 返回 2 high、13 moderate、6 low（退出码 1）；原始结果暂存在 `/tmp/markdown-dependency-audit.json`。该总数含 docs、其他组件及其开发服务器路径，不能全归因到 Markdown，也不能直接视为 Markdown 安全通过。
+- 与 Markdown 直接相关的 Mermaid 11.15.0 曾命中 [配置原型污染](https://github.com/advisories/GHSA-c4c3-pg64-4m4v)、[CSS 注入](https://github.com/advisories/GHSA-6x64-9x62-f2gx)、[Architecture 原型污染](https://github.com/advisories/GHSA-3rrr-jr9j-h3q3)、[XY Chart 无限循环](https://github.com/advisories/GHSA-2v8p-3f2j-5mp7) 与 [Radar DoS](https://github.com/advisories/GHSA-rhh3-jpg6-66xh)；R3d 精确升级至 11.16.1 后，这五项不再由当前 `pnpm audit --prod --json` 报告。升级仍需结合 SEC08 路径审查和回归评估，不把 `securityLevel: strict` 当作独立不可达证明。
+- KaTeX 直接版本 0.17.0 与 Mermaid 传递版本 0.16.47 命中 [既有原型污染可能绕过 trust](https://github.com/advisories/GHSA-238p-pmpm-9mq7)，审计建议 `>=0.18.2`；该公告有原型污染前提，须结合调用配置分析，不能仅凭 `trust: false` 或 severity=low 关闭。
+- 当前 `vite.config.ts` 将 markdown-it/DOMPurify 及重型运行时 external，高级模块源码使用动态 import；组件 build 已通过。external/lazy 不等于漏洞不可达，最终 tarball 消费与 chunk/资源图仍待验证。SEC08 与 G2 保持未通过；不自动升级 Tiptap/Vite 等其他包来混入本次 Markdown 修复。
 
 顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
 
