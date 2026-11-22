@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { countTextGraphemes, splitTextGraphemes } from './grapheme'
 import { findOpenMarkdownFence, scanMarkdownFences } from './markdownFenceScanner'
 import { createStreamTokenPatch, remapStreamTokenBirths } from './streamTokenPatch'
+import { splitMarkdownTail } from './useMarkdownSmoother'
+import { resolveIncompleteMarkdown } from './useIncompleteMarkdown'
+import { resolveMarkdownStreamState, resolveStreamingConfig } from './useMarkdownStreamState'
 import { useStreamTokenScheduler } from './useStreamTokenScheduler'
+import { markdownItAdapter } from '../parser/markdownItAdapter'
 
 describe('scanMarkdownFences', () => {
   it('returns no ranges for empty or non-fence content', () => {
@@ -337,5 +341,256 @@ describe('useStreamTokenScheduler', () => {
         currentBirths: [10, 20],
       }),
     ).toMatchObject({ action: 'reset', reset: true, insertedCount: 3, deletedCount: 3 })
+  })
+})
+
+describe('resolveStreamingConfig', () => {
+  it('resolves boolean and empty values with stable defaults', () => {
+    expect(resolveStreamingConfig(undefined)).toMatchObject({
+      enabled: false,
+      active: true,
+      showTail: true,
+      showCursor: true,
+      smoothingChars: 32,
+      mode: 'basic',
+      preset: 'balanced',
+      profile: undefined,
+    })
+    expect(resolveStreamingConfig(false)).toMatchObject({ enabled: false, active: false, smoothingChars: 32 })
+    expect(resolveStreamingConfig(true)).toMatchObject({ enabled: true, active: true, smoothingChars: 32 })
+  })
+
+  it('clamps smoothing and preserves explicit stream options', () => {
+    expect(
+      resolveStreamingConfig({
+        enabled: true,
+        active: false,
+        showTail: false,
+        showCursor: false,
+        smoothingChars: 2,
+        mode: 'animated',
+        preset: 'silky',
+        profile: { enabled: true, label: 'unit', maxEvents: 5 },
+      }),
+    ).toEqual({
+      enabled: true,
+      active: false,
+      showTail: false,
+      showCursor: false,
+      smoothingChars: 8,
+      mode: 'animated',
+      preset: 'silky',
+      profile: { enabled: true, label: 'unit', maxEvents: 5 },
+    })
+  })
+})
+
+describe('resolveIncompleteMarkdown', () => {
+  it('identifies incomplete fences, links, images and tables at their line starts', () => {
+    expect(resolveIncompleteMarkdown('before\n```ts\nconst value = 1')).toEqual({
+      holdIndex: 7,
+      kind: 'code',
+      reason: 'code-fence',
+    })
+    expect(resolveIncompleteMarkdown('before\n[answer')).toEqual({ holdIndex: 7, kind: 'link', reason: 'link' })
+    expect(resolveIncompleteMarkdown('before\n![image')).toEqual({ holdIndex: 7, kind: 'image', reason: 'image' })
+    expect(resolveIncompleteMarkdown('| name |\n| --- |\n| value |')).toEqual({
+      holdIndex: 17,
+      kind: 'table',
+      reason: 'table',
+    })
+    expect(resolveIncompleteMarkdown('| name |\n| --- |')).toEqual({ holdIndex: 0, kind: 'table', reason: 'table' })
+  })
+
+  it('does not hold completed structures or task markers as links', () => {
+    expect(resolveIncompleteMarkdown('before\n[answer](https://example.com)')).toBeUndefined()
+    expect(resolveIncompleteMarkdown('before\n![image](image.png)')).toBeUndefined()
+    expect(resolveIncompleteMarkdown('- [ ] pending')).toBeUndefined()
+    expect(resolveIncompleteMarkdown('plain paragraph')).toBeUndefined()
+  })
+})
+
+describe('splitMarkdownTail', () => {
+  it('keeps short and newline-terminated input source exact', () => {
+    expect(splitMarkdownTail('short', 32)).toEqual({ stableContent: '', tailContent: 'short' })
+    expect(splitMarkdownTail('first line\n', 8)).toEqual({ stableContent: 'first line\n', tailContent: '' })
+  })
+
+  it('moves a recent punctuation or whitespace boundary into stable content', () => {
+    const punctuation = splitMarkdownTail('A complete sentence. A trailing response', 8)
+    expect(punctuation.stableContent).toContain('A complete sentence.')
+    expect(punctuation.stableContent + punctuation.tailContent).toBe('A complete sentence. A trailing response')
+    expect(punctuation.tailContent.length).toBeLessThanOrEqual(24)
+
+    const whitespace = splitMarkdownTail('word boundary followed by a long tail', 8)
+    expect(whitespace.stableContent + whitespace.tailContent).toBe('word boundary followed by a long tail')
+    expect(whitespace.stableContent.endsWith(' ')).toBe(false)
+  })
+
+  it('keeps a code fence together when a smoothing boundary falls inside it', () => {
+    const source = 'intro\n```ts\nconst value = 1\n```\nafter content'
+    const result = splitMarkdownTail(source, 8)
+    expect(result.stableContent + result.tailContent).toBe(source)
+    expect(result.stableContent).toContain('```ts\nconst value = 1\n```\n')
+    expect(result.tailContent).toBe('after content')
+  })
+})
+
+describe('resolveMarkdownStreamState', () => {
+  it('finalizes disabled or inactive content without rewriting the source', () => {
+    const content = 'before\n[unfinished link'
+    expect(resolveMarkdownStreamState(content, resolveStreamingConfig(false))).toEqual({
+      stableContent: content,
+      tailContent: '',
+      tailKind: 'text',
+      showCursor: false,
+      active: false,
+    })
+    expect(resolveMarkdownStreamState(content, resolveStreamingConfig({ enabled: true, active: false }))).toMatchObject(
+      { stableContent: content, tailContent: '', tailKind: 'text', showCursor: false, active: false },
+    )
+  })
+
+  it('holds incomplete source and preserves stable-plus-tail reconstruction', () => {
+    const content = 'before\n[unfinished link'
+    const result = resolveMarkdownStreamState(content, resolveStreamingConfig({ enabled: true, smoothingChars: 8 }))
+    expect(result).toEqual({
+      stableContent: 'before\n',
+      tailContent: '[unfinished link',
+      tailKind: 'link',
+      showCursor: true,
+      active: true,
+    })
+    expect(result.stableContent + result.tailContent).toBe(content)
+  })
+
+  it('can hide the tail while retaining active state and exact stable content', () => {
+    const content = 'before\n[unfinished link'
+    const result = resolveMarkdownStreamState(
+      content,
+      resolveStreamingConfig({ enabled: true, showTail: false, showCursor: true }),
+    )
+    expect(result).toMatchObject({
+      stableContent: 'before\n',
+      tailContent: '',
+      tailKind: 'link',
+      showCursor: false,
+      active: true,
+    })
+  })
+
+  it('uses the smoother for complete content and respects cursor visibility', () => {
+    const content = 'A complete paragraph with enough content to smooth.'
+    const hiddenCursor = resolveMarkdownStreamState(
+      content,
+      resolveStreamingConfig({ enabled: true, showCursor: false, smoothingChars: 8 }),
+    )
+    expect(hiddenCursor.stableContent + hiddenCursor.tailContent).toBe(content)
+    expect(hiddenCursor.tailKind).toBe('text')
+    expect(hiddenCursor.showCursor).toBe(false)
+    expect(hiddenCursor.active).toBe(true)
+  })
+})
+
+describe('stream prefix invariants', () => {
+  const prefixFixtures = [
+    '',
+    '中文与 emoji 👩‍💻\n',
+    '```ts\r\nconst value = 1\r\n```\r\nafter',
+    '~~~md\n中文 👩‍💻\n~~~\n下一段',
+    '前文\n[链接](https://example.com)\n![图片](image.png)',
+  ]
+
+  it('preserves every JavaScript slice and finalizes each prefix without rewriting source', () => {
+    const active = resolveStreamingConfig({ enabled: true, active: true, showTail: true, smoothingChars: 8 })
+
+    for (const fixture of prefixFixtures) {
+      for (let end = 0; end <= fixture.length; end += 1) {
+        const prefix = fixture.slice(0, end)
+        const state = resolveMarkdownStreamState(prefix, active)
+        expect(state.stableContent + state.tailContent, `${JSON.stringify(fixture)} @ ${end}`).toBe(prefix)
+
+        const finalized = resolveMarkdownStreamState(prefix, { ...active, active: false })
+        expect(finalized.stableContent, `${JSON.stringify(fixture)} finalized @ ${end}`).toBe(prefix)
+        expect(finalized.tailContent).toBe('')
+        expect(finalized.active).toBe(false)
+      }
+    }
+  })
+
+  it('converges a seeded mixed document to the same adapter nodes as one-shot parsing', async () => {
+    const seed = 0x5eed
+    const source = [
+      '# 标题 👩‍💻',
+      '',
+      '一段中文文本，包含 **强调**、`inline` 和 [链接](https://example.com)。',
+      '',
+      '```typescript',
+      'const answer = 42',
+      '```',
+      '',
+      '| 名称 | 值 |',
+      '| --- | ---: |',
+      '| seed | 2026 |',
+      '',
+      '结尾。',
+    ].join('\n')
+    const config = resolveStreamingConfig({ enabled: true, active: true, showTail: true, smoothingChars: 8 })
+    let random = seed
+    let offset = 0
+    let finalState = resolveMarkdownStreamState('', config)
+
+    while (offset < source.length) {
+      random = (random * 1664525 + 1013904223) >>> 0
+      const chunkSize = 1 + (random % 13)
+      offset = Math.min(source.length, offset + chunkSize)
+      const prefix = source.slice(0, offset)
+      finalState = resolveMarkdownStreamState(prefix, config)
+      expect(finalState.stableContent + finalState.tailContent, `seed=${seed} offset=${offset}`).toBe(prefix)
+    }
+
+    const finalized = resolveMarkdownStreamState(source, { ...config, active: false })
+    const [expectedNodes, actualNodes] = await Promise.all([
+      markdownItAdapter.parse(source),
+      markdownItAdapter.parse(finalized.stableContent),
+    ])
+    expect(finalState.stableContent + finalState.tailContent).toBe(source)
+    expect(finalized.stableContent).toBe(source)
+    expect(actualNodes).toEqual(expectedNodes)
+  })
+})
+
+describe('stream hold edge cases', () => {
+  it('handles empty input, open-fence smoothing and completed table boundaries', () => {
+    const config = resolveStreamingConfig({ enabled: true, smoothingChars: 8 })
+    expect(resolveMarkdownStreamState('', config)).toMatchObject({
+      stableContent: '',
+      tailContent: '',
+      tailKind: 'text',
+      showCursor: false,
+      active: true,
+    })
+
+    const openFence = 'intro\n```ts\nconst value = 1\nmore content'
+    const smoothed = splitMarkdownTail(openFence, 8)
+    expect(smoothed.stableContent + smoothed.tailContent).toBe(openFence)
+    expect(smoothed.stableContent).toBe('intro\n')
+
+    const completedTable = '| name |\n| --- |\n| value |\n\nnext paragraph'
+    expect(resolveIncompleteMarkdown(completedTable)).toBeUndefined()
+    const completedTableState = resolveMarkdownStreamState(completedTable, config)
+    expect(completedTableState.stableContent + completedTableState.tailContent).toBe(completedTable)
+    expect(completedTableState.tailKind).toBe('text')
+  })
+
+  it('holds link and image targets and prioritizes an earlier code-fence candidate', () => {
+    expect(resolveIncompleteMarkdown('before\n[link](https://example')).toMatchObject({ kind: 'link', holdIndex: 7 })
+    expect(resolveIncompleteMarkdown('before\n![image](https://example')).toMatchObject({
+      kind: 'image',
+      holdIndex: 7,
+    })
+
+    const mixed = 'before\n```md\n[unfinished link](https://example\nnext line\n![image'
+    expect(resolveIncompleteMarkdown(mixed)).toEqual({ holdIndex: 7, kind: 'code', reason: 'code-fence' })
   })
 })
