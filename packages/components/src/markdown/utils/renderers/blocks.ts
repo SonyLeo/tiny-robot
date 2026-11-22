@@ -84,15 +84,17 @@ export const renderBlockNode = (
         }),
         () => helpers.renderChildren(node.children),
       )
-    case 'task-checkbox':
+    case 'task-checkbox': {
+      const checked = Boolean(node.attrs?.checked)
       return h('input', {
         class: 'tr-markdown__task-checkbox',
         type: 'checkbox',
-        checked: Boolean(node.attrs?.checked),
+        checked,
         disabled: true,
         tabindex: -1,
-        'aria-hidden': 'true',
+        'aria-label': checked ? 'Completed task' : 'Incomplete task',
       })
+    }
     case 'link':
       if (isCitationHref(typeof node.attrs?.href === 'string' ? node.attrs.href : undefined)) {
         const citationProps = resolveCitationRenderProps(helpers.context.citations, {

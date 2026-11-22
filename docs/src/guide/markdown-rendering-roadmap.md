@@ -732,6 +732,7 @@ git diff --check
 
 - 代码复制控件保留原有图标与 tooltip；增加始终挂载的 `role="status"`、`aria-live="polite"`、`aria-atomic="true"` 隐藏状态区，成功播报 `Copied`，失败播报 `Copy failed. Try again.`，不改变工具栏布局。
 - Chromium CT 验证复制成功及精确源码；失败用例同时拒绝 Clipboard API 与 `execCommand` fallback，随后恢复 Clipboard API 并重试，断言精确换行源码与 `Copied` 状态。Chromium focused copy 2 passed，WebKit focused copy 2 passed；组件/test 类型检查、Prettier 和 diff check 通过。
+- task list checkbox 保持只读展示语义：继续使用 `disabled`、`tabindex=-1` 和非交互样式，避免 AI 输出被误编辑；移除原先会把状态从无障碍树隐藏的 `aria-hidden`，并为未完成/已完成项提供对应的 `aria-label`。Chromium/WebKit static CT 均通过，覆盖 checked、disabled、名称和非焦点序列。
 - 主 Agent 独立复跑 Chromium code/HTML Preview + copy 17 passed；WebKit 独立 focused Preview 6 passed、URL 3 passed、copy 2 passed。WebKit 较宽套件另有既有 Shiki v3 notation diff 转换断言失败，保持记录，不归因于本阶段改动。
 - 状态：复制反馈子项通过；R4 整体仍需完成节点视觉规范、主题/宽度校准、Bubble 实例对齐、键盘/读屏人工验收和三人盲评。
 
