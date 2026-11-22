@@ -1,4 +1,5 @@
 import type { TrMarkdownImageGalleryConfig, TrMarkdownRenderNode } from '../index.type'
+import { sanitizeMarkdownUrl } from './url'
 
 export interface ResolvedTrMarkdownImageGalleryConfig {
   enabled: boolean
@@ -57,7 +58,7 @@ export const collectImageGalleryItems = (nodes: TrMarkdownRenderNode[]): TrMarkd
       return
     }
 
-    const src = typeof node.attrs?.src === 'string' ? node.attrs.src : ''
+    const src = sanitizeMarkdownUrl(node.attrs?.src, 'image') || ''
     if (!src) {
       return
     }

@@ -21,6 +21,7 @@ export default defineConfig({
         'src/markdown/stream/useMarkdownSmoother.ts',
         'src/markdown/stream/useMarkdownStreamState.ts',
         'src/markdown/parser/markdownItAdapter.ts',
+        'src/markdown/utils/url.ts',
         'src/markdown/utils/citations.ts',
         'src/markdown/utils/footnotes.ts',
         'src/markdown/components/html-preview/utils.ts',

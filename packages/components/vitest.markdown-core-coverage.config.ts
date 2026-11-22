@@ -13,9 +13,12 @@ export default defineConfig({
         'src/markdown/stream/streamTokenPatch.ts',
         'src/markdown/stream/grapheme.ts',
         'src/markdown/stream/useStreamTokenScheduler.ts',
+        'src/markdown/parser/markdownItAdapter.ts',
+        'src/markdown/utils/url.ts',
       ],
       exclude: ['**/*.d.ts'],
       thresholds: {
+        perFile: true,
         lines: 95,
         functions: 95,
         statements: 95,

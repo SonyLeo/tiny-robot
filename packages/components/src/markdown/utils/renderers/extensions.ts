@@ -13,6 +13,7 @@ import MathInline from '../../components/math/MathInline.vue'
 import { resolveMathConfig } from '../../components/math/utils'
 import { resolveAlertBlock, resolveAlertConfig } from '../alerts'
 import { resolveCitationRenderProps } from '../citations'
+import { sanitizeMarkdownUrl } from '../url'
 import type { TrMarkdownRenderHelpers } from './shared'
 
 export const renderExtensionNode = (
@@ -90,18 +91,18 @@ export const renderExtensionNode = (
           label: typeof node.attrs?.label === 'string' ? node.attrs.label : undefined,
         }),
       )
-    case 'citation':
-      return h(
-        components.citation || Citation,
-        helpers.resolveComponentProps(
-          ['citation'],
-          resolveCitationRenderProps(helpers.context.citations, {
-            href: typeof node.attrs?.href === 'string' ? node.attrs.href : undefined,
-            index: node.attrs?.index,
-            label: node.attrs?.label,
-          }),
-        ),
+    case 'citation': {
+      const citationProps = helpers.resolveComponentProps(
+        ['citation'],
+        resolveCitationRenderProps(helpers.context.citations, {
+          href: typeof node.attrs?.href === 'string' ? node.attrs.href : undefined,
+          index: node.attrs?.index,
+          label: node.attrs?.label,
+        }),
       )
+      citationProps.url = sanitizeMarkdownUrl(citationProps.url, 'link')
+      return h(components.citation || Citation, citationProps)
+    }
     case 'thinking-block':
       return h(
         components.thinkingBlock || ThinkingBlock,

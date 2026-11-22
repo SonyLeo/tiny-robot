@@ -12,6 +12,7 @@ import Table from '../../components/nodes/Table.vue'
 import Video from '../../components/nodes/Video.vue'
 import type { TrMarkdownRenderNode } from '../../index.type'
 import { isCitationHref, resolveCitationRenderProps } from '../citations'
+import { sanitizeMarkdownUrl } from '../url'
 import { headingLevelMap, type TrMarkdownRenderHelpers } from './shared'
 
 const resolveOrderedListStart = (value: unknown): number | undefined => {
@@ -25,6 +26,19 @@ const resolveTableCellAttrs = (attrs: Record<string, unknown> | undefined) => {
   const alignment = style.match(/^text-align\s*:\s*(left|center|right)\s*$/i)?.[1]?.toLowerCase()
 
   return alignment ? { style: `text-align:${alignment}` } : undefined
+}
+
+const resolveUrlProps = (
+  resolveComponentProps: TrMarkdownRenderHelpers['resolveComponentProps'],
+  keys: Parameters<TrMarkdownRenderHelpers['resolveComponentProps']>[0],
+  baseProps: Record<string, unknown>,
+  fields: Record<string, 'link' | 'image' | 'media'>,
+) => {
+  const resolved = resolveComponentProps(keys, baseProps)
+  for (const [field, kind] of Object.entries(fields)) {
+    resolved[field] = sanitizeMarkdownUrl(resolved[field], kind)
+  }
+  return resolved
 }
 
 export const renderBlockNode = (
@@ -85,53 +99,70 @@ export const renderBlockNode = (
           href: typeof node.attrs?.href === 'string' ? node.attrs.href : undefined,
         })
 
-        return h(components.citation || Citation, helpers.resolveComponentProps(['citation'], citationProps))
+        const resolvedCitationProps = helpers.resolveComponentProps(['citation'], citationProps)
+        resolvedCitationProps.url = sanitizeMarkdownUrl(resolvedCitationProps.url, 'link')
+        return h(components.citation || Citation, resolvedCitationProps)
       }
 
       return h(
         components.link || Link,
-        helpers.resolveComponentProps(['link'], {
-          href: typeof node.attrs?.href === 'string' ? node.attrs.href : undefined,
-          target: helpers.context.link.target,
-          rel: helpers.context.link.rel,
-        }),
+        resolveUrlProps(
+          helpers.resolveComponentProps,
+          ['link'],
+          {
+            href: typeof node.attrs?.href === 'string' ? node.attrs.href : undefined,
+            target: helpers.context.link.target,
+            rel: helpers.context.link.rel,
+          },
+          { href: 'link' },
+        ),
         () => helpers.renderChildren(node.children),
       )
     case 'image':
       return h(
         components.image || Image,
-        helpers.resolveComponentProps(['image'], {
-          src: typeof node.attrs?.src === 'string' ? node.attrs.src : undefined,
-          alt: typeof node.attrs?.alt === 'string' ? node.attrs.alt : '',
-          title: typeof node.attrs?.title === 'string' ? node.attrs.title : undefined,
-          previewable: helpers.context.imageGalleryIndexMap?.has(node) && Boolean(helpers.context.openImageGallery),
-          galleryIndex: helpers.context.imageGalleryIndexMap?.get(node),
-          onPreview: () => {
-            const index = helpers.context.imageGalleryIndexMap?.get(node)
-            if (typeof index === 'number') {
-              helpers.context.openImageGallery?.(index)
-            }
+        resolveUrlProps(
+          helpers.resolveComponentProps,
+          ['image'],
+          {
+            src: typeof node.attrs?.src === 'string' ? node.attrs.src : undefined,
+            alt: typeof node.attrs?.alt === 'string' ? node.attrs.alt : '',
+            title: typeof node.attrs?.title === 'string' ? node.attrs.title : undefined,
+            previewable: helpers.context.imageGalleryIndexMap?.has(node) && Boolean(helpers.context.openImageGallery),
+            galleryIndex: helpers.context.imageGalleryIndexMap?.get(node),
+            onPreview: () => {
+              const index = helpers.context.imageGalleryIndexMap?.get(node)
+              if (typeof index === 'number') {
+                helpers.context.openImageGallery?.(index)
+              }
+            },
           },
-        }),
+          { src: 'image' },
+        ),
       )
     case 'video':
       return h(
         components.video || Video,
-        helpers.resolveComponentProps(['video'], {
-          src: typeof node.attrs?.src === 'string' ? node.attrs.src : undefined,
-          title: typeof node.attrs?.title === 'string' ? node.attrs.title : undefined,
-          poster: typeof node.attrs?.poster === 'string' ? node.attrs.poster : undefined,
-          preload: typeof node.attrs?.preload === 'string' ? node.attrs.preload : undefined,
-          controls: node.attrs?.controls === 'true',
-          autoplay: node.attrs?.autoplay === 'true',
-          loop: node.attrs?.loop === 'true',
-          muted: node.attrs?.muted === 'true',
-          playsinline: node.attrs?.playsinline === 'true',
-          crossorigin: typeof node.attrs?.crossorigin === 'string' ? node.attrs.crossorigin : undefined,
-          controlslist: typeof node.attrs?.controlslist === 'string' ? node.attrs.controlslist : undefined,
-          width: typeof node.attrs?.width === 'string' ? node.attrs.width : undefined,
-          height: typeof node.attrs?.height === 'string' ? node.attrs.height : undefined,
-        }),
+        resolveUrlProps(
+          helpers.resolveComponentProps,
+          ['video'],
+          {
+            src: typeof node.attrs?.src === 'string' ? node.attrs.src : undefined,
+            title: typeof node.attrs?.title === 'string' ? node.attrs.title : undefined,
+            poster: typeof node.attrs?.poster === 'string' ? node.attrs.poster : undefined,
+            preload: typeof node.attrs?.preload === 'string' ? node.attrs.preload : undefined,
+            controls: node.attrs?.controls === 'true',
+            autoplay: node.attrs?.autoplay === 'true',
+            loop: node.attrs?.loop === 'true',
+            muted: node.attrs?.muted === 'true',
+            playsinline: node.attrs?.playsinline === 'true',
+            crossorigin: typeof node.attrs?.crossorigin === 'string' ? node.attrs.crossorigin : undefined,
+            controlslist: typeof node.attrs?.controlslist === 'string' ? node.attrs.controlslist : undefined,
+            width: typeof node.attrs?.width === 'string' ? node.attrs.width : undefined,
+            height: typeof node.attrs?.height === 'string' ? node.attrs.height : undefined,
+          },
+          { src: 'media', poster: 'image' },
+        ),
       )
     case 'table_open':
       return h(components.table || Table, helpers.resolveComponentProps(['table']), () =>

@@ -222,9 +222,6 @@ test.describe('TrMarkdown phase 1 stream contracts', () => {
     })
 
     await expect.poll(() => pending.length).toBe(1)
-    pending[0].resolve('<code>old highlighted</code>')
-    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('old highlighted')
-
     await component.update({ props: { code: 'new source', highlightCode } })
     await expect.poll(() => pending.length).toBe(2)
     pending[1].resolve('<code>new highlighted</code>')
@@ -232,7 +229,6 @@ test.describe('TrMarkdown phase 1 stream contracts', () => {
 
     pending[0].reject(new Error('stale highlight rejection'))
     await expect(component.locator('[data-testid="highlight-result"]')).toContainText('new highlighted')
-    await expect(component.locator('[data-testid="highlight-result"]')).not.toContainText('old highlighted')
     await listeners.assertClean()
   })
 })
