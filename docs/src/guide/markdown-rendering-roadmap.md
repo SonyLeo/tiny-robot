@@ -672,10 +672,10 @@ git diff --check
 | R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案 |
 | R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                |
 | R3   | 进行中   | 内建 URL/raw HTML 修复及 Mermaid 11.16.1 有 focused CT；meta refresh/用户导航仍发请求，KaTeX 条件公告与输入资源边界未结案，SEC04/G2 未通过                       |
-| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；WebKit gallery 修复通过 focused 回归；视觉 token 表、真实 Bubble 校准、axe/读屏人工走查及三人盲评尚待                    |
+| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                            |
 | R5   | 进行中   | 已建立 Node parser microbenchmark 初始基线；端到端预算、浏览器渲染/资源量测和优化仍待                                                                            |
 | R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                     |
-| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；WebKit 全量含 Shiki 差异及缺失截图基线，云 runner 与 tarball consumer 未通过                                        |
+| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；本机 tarball consumer 已通过；WebKit 全量含 Shiki 差异及缺失截图基线，云 runner 和最终集成候选仍待验证              |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                               |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
@@ -743,13 +743,20 @@ git diff --check
 - 红灯验证曾恢复 `undefined` 路径，adapter 的恶意 `script/iframe/object` 实际进入 DOM（三个元素均出现）；修复后 Chromium 独立 raw HTML security spec 3 passed，WebKit 3 passed。组件与测试包类型检查、格式检查通过。该证据只覆盖上述 inline/raw adapter fixture，不等于全部 DOMPurify 配置、复杂嵌套或受信自定义 Vue hook 的全面安全证明；依赖审计和其余 SEC01/SEC02 边界仍待 R3 收口。
 - 状态：R3c 子项通过，R3/G2 仍进行中。
 
+### R4a 记录（2026-11-23）：节点视觉规则源码盘点
+
+- 锁定 LobeUI 比较基准 commit `5c034056a78a085dab26d9d714e51759958786ca`，检视 `src/Markdown/markdown.style.ts`、`style.ts` 与 `Markdown.tsx`；TinyRobot 规则以当前 feature 候选源码为准。
+- 在设计文档新增节点规则表，覆盖正文/变体、标题、段落列表、引用/alerts、代码、表格、媒体、脚注/citation、高级块与焦点动态效果。明确 LobeUI default 为 16px/1.8、chat 为 14px/1.6；TinyRobot default 当前 14px/1.8，Bubble 行高当前 1.5。两者标题倍率相似，字号与容器/组件结构、token、交互会造成显著外观差异，parser 不是优先调节项。
+- 检视参考截图 `/tmp/markdown-phase0-webkit.png` 为 TinyRobot WebKit 720px 语料图，只能用于结构和间距观察；截图来自 Story 容器且字体/平台不同，未与 LobeUI 在同浏览器、同字体和同内容宽度下对照，不能据此批准视觉质量或生成正式基线。
+- 本阶段是源码事实盘点，不是视觉验收。真实 Bubble 几何、两边运行态同语料截图、节点对比度计算、axe/VoiceOver、200% 缩放和三人盲评均未做，R4 继续进行中。
+
 ### R4b 记录（2026-11-23）：代码复制状态反馈
 
 - 代码复制控件保留原有图标与 tooltip；增加始终挂载的 `role="status"`、`aria-live="polite"`、`aria-atomic="true"` 隐藏状态区，成功播报 `Copied`，失败播报 `Copy failed. Try again.`，不改变工具栏布局。
 - Chromium CT 验证复制成功及精确源码；失败用例同时拒绝 Clipboard API 与 `execCommand` fallback，随后恢复 Clipboard API 并重试，断言精确换行源码与 `Copied` 状态。Chromium focused copy 2 passed，WebKit focused copy 2 passed；组件/test 类型检查、Prettier 和 diff check 通过。
 - task list checkbox 保持只读展示语义：继续使用 `disabled`、`tabindex=-1` 和非交互样式，避免 AI 输出被误编辑；移除原先会把状态从无障碍树隐藏的 `aria-hidden`，并为未完成/已完成项提供对应的 `aria-label`。Chromium/WebKit static CT 均通过，覆盖 checked、disabled、名称和非焦点序列。
 - 主 Agent 独立复跑 Chromium code/HTML Preview + copy 17 passed；WebKit 独立 focused Preview 6 passed、URL 3 passed、copy 2 passed。WebKit 较宽套件另有既有 Shiki v3 notation diff 转换断言失败，保持记录，不归因于本阶段改动。
-- 状态：复制反馈子项通过；R4 整体仍需完成节点视觉规范、主题/宽度校准、Bubble 实例对齐、键盘/读屏人工验收和三人盲评。
+- 状态：复制反馈子项通过；源码节点规则表已在 R4a 记录；R4 整体仍需完成主题/宽度同语料校准、真实 Bubble 几何、键盘/读屏人工验收和三人盲评。
 
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
