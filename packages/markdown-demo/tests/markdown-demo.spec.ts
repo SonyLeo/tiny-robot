@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+const expectedWorkspace = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')
 
 test.describe('markdown-demo public and internal views', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    const marker = page.locator('meta[name="tiny-robot-markdown-demo-workspace"]')
+    await expect(marker).toHaveCount(1)
+    await expect(marker).toHaveAttribute('content', expectedWorkspace)
+  })
+
   test('opens public parity and internal regression views', async ({ page }) => {
     await page.goto('/')
 

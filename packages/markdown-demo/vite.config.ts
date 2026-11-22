@@ -1,8 +1,26 @@
 import { resolve } from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 const demoPort = Number(process.env.TINY_ROBOT_MARKDOWN_DEMO_PORT || 3399)
+const demoWorkspace = resolve(__dirname, '..', '..')
+
+const workspaceIdentityPlugin: Plugin = {
+  name: 'tiny-robot-markdown-demo-workspace-identity',
+  apply: 'serve',
+  transformIndexHtml() {
+    return [
+      {
+        tag: 'meta',
+        attrs: {
+          name: 'tiny-robot-markdown-demo-workspace',
+          content: demoWorkspace,
+        },
+        injectTo: 'head',
+      },
+    ]
+  },
+}
 
 const manualChunks = (id: string) => {
   const normalizedId = id.replace(/\\/g, '/')
@@ -31,7 +49,7 @@ const manualChunks = (id: string) => {
 }
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), workspaceIdentityPlugin],
   resolve: {
     alias: [
       {
@@ -49,6 +67,7 @@ export default defineConfig({
   },
   server: {
     port: demoPort,
+    strictPort: true,
     host: true,
   },
   build: {

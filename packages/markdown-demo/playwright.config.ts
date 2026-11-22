@@ -34,9 +34,9 @@ export default defineConfig({
   },
   webServer: {
     command: `pnpm dev -- --host 127.0.0.1 --port ${port}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120000,
-    url: `http://127.0.0.1:${port}`,
+    url: `http://127.0.0.1:${port}/`,
   },
   projects: [
     {
