@@ -75,7 +75,7 @@
     "@vueuse/core": "^13.1.0",
     "highlight.js": "^11.11.1",
     "jsonrepair": "^3.13.1",
-    "katex": "0.17.0",
+    "katex": "0.18.2",
     "markdown-it-footnote": "4.0.0",
     "mermaid": "11.16.1",
     "shiki": "2.5.0",

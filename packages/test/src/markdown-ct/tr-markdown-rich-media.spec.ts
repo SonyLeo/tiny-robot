@@ -12,6 +12,8 @@ const mathInvalidContent = `$$
 \\frac{1}{
 $$`
 
+const mathUnsafeUrlContent = 'Math links remain inert with trust disabled: $\\href{https://evil.test}{link}$.'
+
 const createMermaidFence = (source: string) => `\`\`\`mermaid
 ${source}
 \`\`\``
@@ -100,6 +102,23 @@ test.describe('TrMarkdown rich media contracts', () => {
     await expect(invalidMath).toHaveAttribute('data-math-state', 'error', { timeout: 20000 })
     await expect(invalidMath).toHaveAttribute('data-math-error', 'true')
     await expect(invalidMath.locator('.tr-markdown__math-source').first()).toContainText('\\frac{1}{')
+
+    const unsafeUrl = await mount(TrMarkdownStory, {
+      props: {
+        content: mathUnsafeUrlContent,
+        features: {
+          math: {
+            enabled: true,
+          },
+        },
+      },
+    })
+
+    const unsafeUrlMath = unsafeUrl.locator('[data-math-display="inline"]').first()
+    await expect(unsafeUrlMath).toHaveAttribute('data-math-state', 'ready', { timeout: 20000 })
+    await expect(unsafeUrlMath).toHaveAttribute('data-math-error', 'false')
+    await expect(unsafeUrlMath.locator('a')).toHaveCount(0)
+    await expect(unsafeUrlMath.locator('[href]')).toHaveCount(0)
   })
 
   test('renders Mermaid only when enabled and preserves source fallback on errors', async ({ mount }) => {
