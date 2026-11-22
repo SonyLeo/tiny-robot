@@ -32,6 +32,8 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 
 当前工作树是 `feat/markdown-comp`；阶段实施沿用该工作树，不为同一任务新建分支或 worktree。保持用户现有改动，不清理无关文件。
 
+历史阶段 0–6 的状态保留在下文。开发版进入生产版本的下一轮完整工作、测试矩阵和发布门槛见 [生产收敛与发布验收](#生产收敛与发布验收)。该部分当前全部为计划项，不能因方案已经写好而视作完成。
+
 ## 总体验收门禁
 
 ### 正确性
@@ -328,6 +330,364 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 - 窄屏诊断：旧 Bubble 容器在 375px 的完整中文语料中将文档撑到 1240px，Markdown 根宽度为 973px，表格也失去了内部滚动空间。合入时保留上游 `977d8143da` 的 `min-width: 0` 与 `minmax(0, 1fr)` 布局；通过实际 Bubble 的 `page.scrollWidth`、Markdown 根与表格/代码区 `clientWidth` / `scrollWidth` 复验，不能只检查 Markdown 根节点的相对尺寸。
 - 测试：上游 CT 使用 `packages/test/component`，Markdown CT 位于 `packages/test/src/markdown-ct`。合并两套发现规则和页面初始化后，先用 `--list` 确认都能发现，再运行 Markdown、Bubble，以及 Markdown demo 的回归测试；检查 CT 专用 TypeScript 配置是否也覆盖 Markdown 用例。
 - 构建与消费：以上游 `pnpm@10.34.5`、包 `exports`、Kit peer 依赖和 vanilla 构建为基础，保留 Markdown 导出和高级依赖的按需加载规则。先运行 `pnpm build:components`、`pnpm -F docs build` 和上游 `pnpm test:package-install`；再适配并运行 Markdown 浏览器消费检查。现有 `test-package-consumer.mjs` 核对 `pnpm@9.15.0`，不能原样套用到上游。包安装成功也不能单独证明 Markdown 样式和高亮在浏览器中正常。
+
+## 生产收敛与发布验收
+
+计划日期：2026-11-23。目标是产生可复核的发布候选，而非补足某个测试数量。本节先作为执行规范；开始实施后，每阶段在下方更新状态和证据。R1 正在执行，尚未验收或提交。
+
+### 现状、缺口和执行位置
+
+| 项目 | 已有证据 | 下一轮必须完成 |
+|---|---|---|
+| 单元测试 | Playwright phase1 中有 scanner 等纯逻辑断言；Kit 有 Vitest，Markdown 尚无独立 Vitest 入口 | 建立组件包内 Markdown unit 入口，先迁移/复用纯逻辑用例，再补关键分支；浏览器契约继续保留 CT |
+| 源码组件测试 | 原功能分支历史记录为 Chromium 47 passed、1 个可选 benchmark skipped | 审查实际覆盖，新增缺口；最终合并候选重跑，不能沿用旧计数充作通过 |
+| 跨浏览器 | WebKit 键盘专项通过；code/html 专项有 Shiki diff notation 失败 | 定位根因，决定修复或收窄能力；补 WebKit 全套与发布浏览器矩阵 |
+| 视觉 | 默认排版已修改，有固定截图和匿名 A/B 材料 | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件 |
+| demo | 独立 Vite 项目已存在且使用源码 alias | 集成 worktree 的首页增强验收仍有数学懒加载失败待收口；验证端口与页面身份，再只迁移 demo 专属差异 |
+| 构建消费 | 原功能分支已做组件/docs 构建和两个 Vue 版本的本地打包消费 | 复验最终合并包、严格 peer、exports/CSS、懒加载和异常路径；Vue 下限存在 VueUse peer 警告 |
+| develop | 有独立合并演练；历史演练解过 13 个冲突并跑过多项验证 | 重新确认上游目标；复核候选 diff 和 Kit CT 类型错误，完成正式集成及最终回归 |
+| CI | 当前 `pr-ci-e2e-test.yml` 调用 `pnpm test`，安装 Chromium；没有显式运行 Markdown CT 或 demo 测试 | 增加明确的 unit、CT、demo 和 release consumer jobs，核查实际触发和必选状态 |
+| 性能/安全 | 有 parser 微基准、chunk 试验和部分安全 CT | 补端到端性能预算、资源上限、iframe 外联/消息边界和失败注入 |
+
+实施目录固定为 `/Users/song/Work/tiny-robot-markdown-comp`，分支 `feat/markdown-comp`；不为单测、demo 或评审再开同任务 worktree。`/Users/song/Work/tiny-robot-markdown-integration` 是已有 develop 演练，包含大量合并暂存内容及单独的未暂存 demo 修改。禁止整份复制暂存区、直接覆盖同名文件或对该目录执行无差别暂存/清理。需要复用其结果时，先记录源/目标 commit、staged/unstaged/untracked 清单，按目标文件当前版本逐项应用差异，验证后再决定是否清理源改动。
+
+### 执行原则、优先级和交付定义
+
+- 主 Agent 拆解任务、独立检视并验收；用户恢复实际编码后，由 GPT-5.6 Luna high 子代理实施。文档规划阶段不启动实施子代理。每阶段验收并更新状态后，做一次范围明确的本地提交；推送和正式发布遵循用户后续授权。
+- `R0–R8` 是生产收敛阶段，避免与历史阶段 0–6 混淆。缺陷严重性使用 S0–S3：S0 为安全边界失效、宿主执行或敏感信息越界；S1 为内容错误/丢失、崩溃、关键交互不可用、安装契约不成立；S2 为明显视觉、局部功能或性能偏差；S3 为轻微问题。S0/S1 必须关闭；任何违反本轮必选门槛的问题不因标成 S2 就可放行。
+- 每项测试登记为：已有且仍有效、需扩展、新增、条件适用或不适用。没有读过已有用例前，不把清单直接变成重复测试。新能力不是默认要求；先补契约与证据，再以失败为依据修改实现。
+- 一项工作完成必须同时具备：预期契约、必要实现、失败前/后证据、主 Agent 检视、相关验证、文档状态和 commit。只有测试计划不算完成；只有 Agent 自报通过也不算验收。
+- 发布记录必须为每个必选用例写下实际结果。条件项只有在能力未对外承诺且文档一致时才可记为 N/A；不得通过临时 skip、放宽断言或更新截图掩盖失败。已接受的低风险延期项须有负责人、影响范围和后续关闭条件。
+
+### R0：冻结范围、证据和测试环境
+
+**目标：** 让后续所有人验证同一组能力、同一个代码版本和可重现的环境。
+
+**工作：**
+
+1. 记录 feature HEAD、演练 HEAD、计划合入的 `robot/develop` SHA 和工作区状态。历史 `56e7e4ed4` 仅是当时的基线；执行时读取实际目标，不把“最新”写成永远不变的事实。
+2. 清点公共 API 和默认配置：features、parserOptions 的优先级，default/bubble/article、两种代码块模式、两种高亮、流式预设、自定义组件/parser、HTML preview 的权限及启动方式。SSR 与浏览器支持矩阵当前无单一明确声明；R0 需要形成支持/不支持决策并同步文档，不能默认为已承诺 SSR 或 Firefox。
+3. 在本节执行记录中冻结支持矩阵：Vue 最低/常用版本、Node 和 pnpm、浏览器版本、SSR 声明、CSP 部署约束、输入规模和允许语法。未决定项标为待定并阻断相关支持承诺。
+4. 为下面的用例编号建立证据索引；记录现有 spec 对应哪条契约、缺什么分支、测试导入 src 还是 dist。相同 fixture 可以共享，断言应按责任层分开。
+5. 测试服务使用独立端口、strictPort 和独立产物目录；验收运行关闭 `reuseExistingServer`，或校验页面中的工作树/commit 身份后才复用。远程图片和资源替换为受控本地 fixture，字体加载完成后截图。
+6. 检查 Playwright runner、CT adapter、demo 的版本组合。当前 CT 两项精确为 1.62.0，demo 仍声明较宽的 `^1.40.0`；核对实际解析，避免转换器混用。锁定浏览器 revision、字体、OS、DPR 与 locale。
+7. 决定依赖可复现策略。当前仓库忽略 lockfile，CI 使用非 frozen 安装；选择提交 lockfile 并冻结安装，或保存完整依赖快照与可复现安装材料。消费者仍另测 manifest 范围，不能用库自身的锁定替代消费者兼容。
+
+**验收：** `--list` 能发现应有 Markdown/Bubble 测试；测试页面身份与目标分支相符；每项支持承诺有负责人和测试入口；没有把演练暂存内容混入本轮提交。R0 是文档/配置阶段，不必默认构建全部包。
+
+**R0 记录（2026-11-23，初始盘点）：**
+
+- 执行分支 `feat/markdown-comp`，初始 HEAD `06bcd8fa1`；`origin/feat/markdown-comp` 同 SHA。已有未提交改动仅为本路线和设计文档的生产计划，不得丢弃。
+- develop 演练目录 `tiny-robot-markdown-integration` 的 HEAD 同为 `06bcd8fa1`，以当时本地 `robot/develop` 引用 `56e7e4ed4` 为合并基准；其 index 有 886 项 develop 演练暂存变更，另有 6 项未暂存变更和一张截图变化。该 index 不属于本阶段，不从中整体搬运或提交。
+- 主功能 checkout 为 Node `v22.23.4`、pnpm `9.15.0`；feature 根包声明 pnpm 9.15.0，develop 演练根包曾改为 pnpm 10.34.5。当前 CI workflow 使用 Node 20、`pnpm install --no-frozen-lockfile`；仓库忽略 `pnpm-lock.yaml`，依赖快照尚未冻结。
+- Vue peer 下限 `^3.3.11`。历史消费检查记录 Vue 3.3.11 有 `@vueuse/core/shared` peer 范围警告。当前 Playwright CT/runner 锁定 `1.62.0`，markdown-demo 声明 `^1.40.0`，需核对合并后安装解析及版本一致性。
+- 当前已有 Chromium CT 源码 alias 与独立 WebKit opt-in 配置；默认普通 Playwright 配置仅 Chromium。生产 consumer 脚本仅打包验证功能分支当时的发布产物，需按合并后的 pnpm/包改写规则适配。
+- 支持声明初步决定：浏览器支持范围暂冻结为 Chromium 与 WebKit/Safari 行为路径，Firefox 需在发布前明确是否承诺；SSR 未找到组件级承诺，本次暂不扩大承诺，R0 结束前需通过文档/导入行为确认 client-only 或 SSR 兼容边界。
+- 性能预算未量测确认；R5 的 10K p95 目标及 10% 回归触发值仍是待维护者确认的讨论值，不可作为已生效门槛。
+- 初始账户/依赖和服务配置调查尚未完成全部版本锁定、`--list`、端口身份和语料清点，R0 状态仍为进行中。
+
+### R1：独立单元测试与状态机契约
+
+**目标：** 用快速、确定性的测试锁住自有算法，不依赖浏览器启动才能定位逻辑错误。
+
+**工作：** 在组件包中增加 Markdown 专用 Vitest 配置，建议 `packages/components/vitest.markdown.config.ts` 和 `src/markdown/**/*.test.ts`，命令暂定 `test:markdown:unit`。复用现有工具链的版本约束，但配置只收集 Markdown；不将组件测试挪进 Kit。纯函数用 Node；需要 Vue 生命周期的 composable 使用可销毁 scope 或小型 harness。DOMPurify 和 iframe 的真实安全行为仍由浏览器验收。
+
+| 编号 | 场景与输入 | 必须断言 |
+|---|---|---|
+| U01 | 空输入、空行、LF/CRLF/CR；反引号/波浪线 fence，0–4 空格缩进，长短闭合、非法尾随字符及 info string | scanner 的范围/偏移正确；代码体不误闭合；与声明支持的 markdown-it 围栏语义相符 |
+| U02 | 对短围栏语料遍历每个 JS 字符串切分点；长语料用固定随机种子分片 | 无丢字/重复；stable 与 tail 可还原原文；finalize 后语义等价 |
+| U03 | append、清空、插入、删除、非前缀替换、快速连续 rewrite、active 反复切换 | patch/reset 结果符合转换表；旧队列不跨回答泄漏；完成态不残留临时节点 |
+| U04 | 假时钟控制 smoothing/reveal/scheduler；后台暂停后恢复、取消、scope dispose | 顺序确定、队列收敛、任务取消有效；dispose 后无更新；测试不依赖真实延时 |
+| U05 | 中文、标点、emoji、ZWJ、组合附加符；跨 JS 切片边界 | 动画按约定 grapheme 显示；原文和最终复制不损坏；记录无 Intl.Segmenter 环境的回退 |
+| U06 | token→node：列表 start=0/3、嵌套、任务列表、表格对齐、代码语言、引用/脚注、转义 | 只断言消费契约所需的节点属性；定义支持子集，不复制整个第三方 parser 的快照 |
+| U07 | 同内容改变展示选项/引用元数据；改变语法开关/adapter；异步解析逆序完成、reject、卸载 | parse count 与依赖边界正确；原始节点不被引用变换污染；只有当前请求提交；错误不冒充成功 |
+| U08 | 链接、图片、视频、citation URL：大小写、空白/控制字符、实体编码、相对 URL 与危险协议 | 统一策略的允许/拒绝结果明确；覆盖 parser 外输入；最终 DOM 仍由 SEC01 检查 |
+| U09 | 高亮请求 guard：源码/语言/主题/引擎/开关变化、空代码、卸载，Promise 逆序或拒绝 | 新源码立即可读且不显示旧源码高亮；同源码过渡遵循契约；过期结果不提交 |
+| U10 | citation 多次应用/清空/重复索引，footnote 重复引用、HTML preview config、纯工具转换 | 不累积包装、不篡改输入；危险属性不流入下一层；配置优先级有例子 |
+
+**覆盖率标准与验收：** 覆盖率只针对本阶段定义的 Markdown 可执行逻辑源码，不把覆盖率当作行为正确、安全或 UI 可用的替代证据。R0 先生成并保存未改动基线；不因旧代码当前低覆盖而伪造“历史达标”，但不得让本次新增逻辑降低基线质量。
+
+| 范围 | 发布目标 | 处理方式 |
+|---|---:|---|
+| 本次新增/实质修改的可执行 Markdown 逻辑 | statements、lines、functions ≥90%；branches ≥85% | 对不能合理执行的 defensive branch 写明原因；关键分支必须有断言，不因数字达标跳过审查 |
+| 高风险核心逻辑：fence scanner、patch/diff、队列与调度、异步结果 guard、URL allow/deny policy、parser token→node 语义转换 | statements、lines、functions ≥95%；branches ≥90% | 采用表驱动边界、fake clock/deferred Promise、固定 seed 分片；恶意输入/拒绝/取消/失效分支必测 |
+| 整体 Markdown 可执行逻辑（纳入覆盖率的源码范围） | statements、lines、functions ≥80%；branches ≥75% | 作为基线与趋势门槛，不用新增大量低价值测试追高数字；整体未达标时先报告基线与缺口，新增代码仍须满足本次新增逻辑门槛 |
+
+覆盖率范围包括可由 unit 直接测的 Markdown `stream/`、parser 转换器与安全策略、纯工具和异步 guard；将可执行 Vue setup/composable 纳入 instrumented 范围时，必须有相应 CT/lifecycle 覆盖。排除 `.d.ts`、类型定义、生成产物、fixtures、测试文件、样式、纯 re-export/ barrel，以及只有通过真实浏览器有意义的 Vue template/DOM 分支；排除项须在配置中明确，不得为达标临时扩大排除范围。CT/E2E 不混进 Vitest unit 百分比，应在对应测试层独立列出结果。
+
+**验收：** 上述实际适用算法有关键分支测试；已修 bug 先确认测试能捕捉错误再修复。短语料切片遍历与随机测试均输出可复现输入/seed。快照不代替语义断言。R1 建立覆盖率报告、稳定的 include/exclude 和阈值；阈值对本次代码修改生效，coverage 低于门槛的新增/修改代码不能合并。若整体历史基线低于目标，记录文件级基线与增量计划，后续只允许保持或提高，不以一次性重测宣称全项目达标。补测后只跑相关 unit、组件类型检查及受影响 CT，不默认重跑所有构建。
+
+### R2：功能契约、异常和集成回归
+
+**目标：** 保证真实 Vue DOM、公共配置和业务接入与单测假设一致。
+
+| 编号 | 必选浏览器场景 | 断言与失败注入 |
+|---|---|---|
+| C01 | 中英段落、软/硬换行、H1–H6、强调/删除线、引用、嵌套列表、任务列表、表格、行内与缩进代码 | 语义 DOM、编号、alignment、空内容更新、原文转义正确；以共享语料定位具体节点 |
+| C02 | 每项 feature 的默认/关闭/开启；布尔与对象配置；运行时切换 | 开关与文档一致；无残留节点/监听器；关闭重型功能不触发其运行时加载 |
+| C03 | overlay/full、展开/折叠、语言别名/未知语言、Highlight.js/Shiki、主题切换、自定义 actions | 精确代码文本；复制含缩进/换行；成功和拒绝反馈；默认 actions 兼容；旧着色不覆盖新内容 |
+| C04 | KaTeX/Mermaid 合法与非法输入、模式切换、多实例并行 | 有可读 loading/error/source fallback；加载/渲染失败不删后续段落；旧图/公式结果不能覆盖新内容；SVG/DOM id 不串实例 |
+| C05 | HTML preview/source、copy/download、auto/live/defer、超限、快速改写 | preview 用派生副本，source/copy/download 仍等于 fenced 原文；流式策略可预测，卸载/关闭后不继续更新 |
+| C06 | 图片加载失败、慢加载、打开 gallery、切换、Escape、关闭；视频非法源/加载失败 | 布局、alt/说明和回退可理解；当前项正确，焦点按约定恢复，监听器/滚动锁释放 |
+| C07 | citations、脚注回跳、alerts、thinking/artifact、颜色预览、自定义组件/props/hook/context | 默认及覆盖路径都遵循契约；多文档 id 唯一；context 响应更新；扩展异常不会显示旧结果冒充当前内容 |
+| C08 | `parserOptions` 与 features 冲突配置、custom adapter 返回/拒绝、长时间 pending、组件复用 | 明确优先级和失败状态；只提交最新结果；组件状态不跨实例泄漏 |
+| I01 | Bubble 默认文本路由、显式 markdown、逐消息 contentAttributes、混合内容及尾随普通文本 | 真实正文与配置来自正确内容项；普通文本回退保留；新增 Markdown 不改变其他 renderer 选择 |
+| I02 | 两条消息分别生成/重写；一条关闭高级功能；移除并重新插入组件 | 状态、图表、引用、焦点和配置不串消息；卸载清理；真实 Bubble 宽度约束有效 |
+| I03 | docs 示例与独立 demo，各入口刷新/深链/切换案例 | 控件、源文、组件 props 和说明一致；demo 无隐藏样式修饰默认；延迟案例实际进入视口且渲染成功 |
+| I04 | 打包后的业务接入：主题 provider、全局 reset/CSS 并存、多组件同页 | 未意外改变宿主样式；默认排版不要求额外手写 CSS；文档所需 CSS 导入完整 |
+
+**实现方式：** 扩展现有 CT/story，避免把所有场景堆在一个超长测试。异步引擎用可控制的 deferred loader；浏览器网络/资源异常使用 route 或本地失败服务。`expect.poll` 等待明确状态，禁止无条件 sleep。记录 pageerror、unhandled rejection、console error 和异常请求；预期失败也要精确匹配，不能全局忽略。
+
+**验收：** 每个声明能力至少有正常、关闭和适用的失败路径；每次修复有最小回归。单独运行及套件运行均可通过，不依赖顺序。语义等价比较忽略无业务意义的实例 ID，但仍单独断言 ID 唯一性和锚点可用。
+
+### R3：安全边界、资源上限和可信扩展
+
+**目标：** 不可信 Markdown 不能取得宿主权限，预览权限和外联行为符合产品声明。
+
+本阶段先画输入→parser/transform→renderer→DOM/iframe 的数据流，列出每个 URL、innerHTML、SVG、srcdoc 和业务 hook 的信任边界。已安装 DOMPurify 不等于所有路径都已被净化；默认 sandbox 不等于网络隔离。
+
+| 编号 | 测试设计 | 通过条件 |
+|---|---|---|
+| SEC01 | Markdown URL、raw HTML、citation、视频、图片、adapter attrs，覆盖 `javascript:`、编码/控制字符变体、事件属性、危险 SVG/MathML 和畸形嵌套 | 最终宿主 DOM 无可执行 payload；不依赖 parser 的单一防线；安全 URL、相对链接和普通公式不被误删 |
+| SEC02 | 净化后再经过节点转换、自定义节点属性处理，构造会重新引入危险属性的样例 | 最终注入边界策略仍有效；不把业务主动编写的恶意 Vue hook 当作内容净化可解决的威胁 |
+| SEC03 | HTML preview 内脚本尝试访问 parent DOM、宿主 storage、顶层导航/弹窗；检查自定义 sandbox 危险组合 | 宿主权限不可得，权限策略与 API 一致；测试在隔离浏览器中执行，不含真实凭据；允许的 iframe 内脚本不误判为宿主 XSS |
+| SEC04 | iframe 图片/字体/script/fetch/form 指向本地 canary 服务；比较默认和授权模式 | 先决定网络策略再断言：受限模式禁止的请求为零，授权模式只发生声明允许的请求；DOMPurify/sandbox 不能当作阻止外联的证据 |
+| SEC05 | 第三个 iframe/另一个 Markdown 实例伪造高度消息；错误 source/id/type，NaN/Infinity/负数/超大值，高频消息及卸载后消息 | 仅当前 frame 的合法有界高度生效；无跨实例修改、尺寸抖动或监听器泄漏 |
+| SEC06 | KaTeX 危险命令/宏展开、Mermaid HTML/链接及 scriptable SVG；引擎失败和再次渲染 | trust/securityLevel 不放宽；不突破宿主净化和导航策略；保留可读源码回退 |
+| SEC07 | 巨大代码块、深层嵌套、超宽表格、海量节点/脚注、复杂公式/图表、巨大 preview | 记录时间、内存和阻塞；在支持上限内可用，超限按冻结的策略提示或降级，不死循环、不静默截断复制原文 |
+| SEC08 | 复核直接/传递依赖版本、安全公告、许可证、动态资源来源 | 可达路径上的未处置高风险问题阻断；误报/不可达有依据；升级后重跑相关契约及产物测试，不能只写“使用最新版” |
+
+**预期修改：** 视审查结果收窄 sandbox 覆盖，删除无必要 forms/modals 权限，或增加受限预览/CSP 策略；检查窗口消息来源及数值钳制；补 URI 策略遗漏；给复杂输入明确限制和回退。是否允许脚本、是否交互后启用以及何种外联属于产品决策，在 R0/R3 记录后实施，不能由测试作者临时猜测。
+
+同步主线程 parser/高亮即使包一层 Promise 超时也不会停止阻塞。只有性能数据证明必要时才选择输入限制、纯文本降级或 worker；不要先搭通用 worker 平台。
+
+**验收：** 安全 fixture 在发布 Chromium/WebKit 路径执行；宿主 XSS、跨实例/宿主权限越界或违反已定外联策略任一成功即不通过。保留输入、实际 DOM/权限错误/请求日志及定位，不上传业务原文。依赖扫描结果与手工边界检视一起评审。
+
+### R4：UI 对齐、独立演示与无障碍
+
+**目标：** 默认就有统一的 TinyRobot Markdown 效果，达到可读、精致、可交互的体验；界面差异有设计依据而非第三方默认样式的偶然结果。
+
+**UI 设计与实施：**
+
+1. 列一张节点设计表：正文、H1–H6、段落/块间距、列表层级、引用、表格、inline code、代码工具栏、alerts、脚注、citation、图表/公式/预览和错误态。记录 font/line-height/spacing、边框/背景/对比度、交互与主题 token；缺失值在现有 `markdown.less` 与主题系统收敛，避免新增大量公共 props。
+2. LobeUI 参照固定仓库 commit 和样例。先看双方原生默认，再固定内容、字体、宽度和字号观察结构/密度；分别指出差异来自容器、token、节点结构、高亮调色或交互。只对有证据的差距修改，不以换 parser 代替排版设计。
+3. demo 按基础语法、代码、高级块、流式、主题/变体、Bubble 和边界案例组织。每例说明目标、使用实际 props、可查看源文；默认模式不覆写字号/间距。高级功能独立懒加载，数学案例的验收等待其可见且实际渲染，不盲等 DOM。
+4. 整理字体和平台基线；区分宿主 CSS reset 与真实产品主题。macOS 不能直接批准 Linux 像素基线。截图更新必须附差异原因，几何和交互断言不能因更新图片而删除。
+
+| 编号 | 验收范围 | 标准 |
+|---|---|---|
+| V01 | standalone 的 default/bubble/article；真实 Bubble；light/dark；375px 与 720px 内容宽度 | 默认核心语料逐组合截图；适用节点无截字/遮挡；层级、中文可读性、列表和表格密度一致 |
+| V02 | 320px 及 1280px 外层视口、长 URL/不可断串、中文长标题、嵌套列表、宽表格/代码 | 页面 scrollWidth 不超过 clientWidth（允许 1px 测量误差）；指定局部滚动区可达；不是全局 overflow:hidden 掩盖问题 |
+| V03 | 用户系统字体/字号变化、200% 文本缩放及重排检查、动态主题切换 | 信息和操作不丢失；代码/表格可按适用条款局部滚动；图标和焦点/边界仍可辨 |
+| V04 | 流式 basic/animated：未闭合、闭合、rewrites、finalized；高级块 loading/error/source | 不显示旧内容、不连续闪跳；最终排版与静态一致；截图/录屏覆盖转换而不只拍完成态 |
+| A01 | Tab/Shift+Tab/方向键/Enter/Space/Escape，普通/缩进/full 代码及 HTML/Mermaid 源码区 | 焦点可见且顺序合理；滚动区可操作；隐藏/折叠内容不进入序列；不劫持组合键或子控件按键 |
+| A02 | 图库/弹层打开、切换、关闭，多个实例 | 有名称和适当的对话框语义，适用时焦点限制在弹层；关闭回到触发点，滚动锁释放；不生成不可退出的键盘陷阱 |
+| A03 | 图片替代文本、代码/表格区域名称、复制反馈、脚注与 citation、错误状态 | 名称/角色/状态可感知；重复 ID 不破坏读屏和回跳；流式不逐 token 宣读、不抢焦点 |
+| A04 | axe-core 扫描 + VoiceOver/Safari 人工走查，必要时用 NVDA/Chrome | 适用 WCAG 2.2 AA：普通文字对比度 4.5:1、大字 3:1，必要非文本控件边界 3:1；重点交互、重排和状态通过。扫描为零不等于完成全部人工验收 |
+| A05 | reduced motion、关闭动画、动画中切换系统偏好 | 内容与 active/tail 状态保留，reveal 动画按策略停用；不会因减少动态效果丢文本 |
+
+**三人盲评：** 沿用历史阶段 3 的匿名 A/B，每人独立对中文可读性、层级/间距、列表/表格、代码、主题一致性打 1–5 分并标注问题。固定版本、图片条件及揭晓顺序；至少 3 份有效评分。建议采用“各维度中位数不低于 4、无未解决严重可读性/交互问题”作为绝对目标，在看分前由维护者确认。相对提升仅供选择，不能用平均总分抵消某一维度明显退步。记录少数意见和取舍，必要时修订后重评受影响样例。该评分门槛是建议值，尚未被用户确认或执行。
+
+**验收：** 节点设计表、无污染 demo、前后截图、键盘/读屏记录和三人评分齐全；在实际 Bubble 检查页面及局部区域的滚动宽度。视觉阶段必须由人确认，Agent 不代填评分。
+
+### R5：性能、体积与长时间运行
+
+**目标：** 明确支持多大内容、多久可见、多久响应，以及高级功能真实下载成本。
+
+**固定量测集：** 1K/10K/50K 字符中英混排，包含代码/宽表格/引用的复杂版本；100K 与更深嵌套作为探索性压力场景，R0 再决定是否进入正式支持范围。分别测静态、2/10/30 次每秒追加、burst、非前缀改写、10/50 条历史消息加一条生成消息。字符量、字节量和节点量分别记录，不混用。
+
+| 编号 | 量测 | 验收方法 |
+|---|---|---|
+| P01 | parser 次数/耗时、单次 DOM 更新、从内容更新到首个正确可见帧的 p50/p95 | 同机同浏览器，预热和冷启动分开；每组至少 20 个独立有效采样，发布报告记录原始数据，不只报最好值 |
+| P02 | 首次文本/高亮可见、语言/引擎/主题切换 | 冷缓存、本地受控网络与约定的慢网配置分开；原文先可读，着色不阻塞基本内容；未知语言不无限等待 |
+| P03 | 长任务和输入响应 | 浏览器 trace 定位 >50ms long task；受支持常用场景无持续卡顿；超过预算定位到 parser/highlight/DOM/动画，后再选择优化 |
+| P04 | initial JS/CSS gzip、首次代码与各高级功能的新增请求和累计成本 | 在没有 demo manualChunks 的最小消费者中记录请求依赖图；纯文本、首代码、KaTeX、Mermaid、Shiki 分场景比较；库输出总和不当作首屏 |
+| P05 | 100 次切换/打开关闭/重写/卸载，持续流式运行 10 分钟，多实例 | 监听器、定时器、观察器和队列可清理；支持工具下观察 GC 后内存趋势，排除有界缓存；缓存按条数与实际大小检查，不把 GC 前增长直接认定为泄漏 |
+| P06 | 超限输入与依赖慢/失败 | 不死循环；按策略提示/纯文本回退；资源上限不会静默破坏复制；Promise 超时不误报已终止同步计算 |
+
+**预算制定：** 当前仅有简单 parser 微基准和局部 chunk 数据，不能直接给已通过的性能保证。R0/R5 先记录参考机、低性能环境/CPU throttling、网络参数和支持输入，再在优化前冻结预算。建议起始讨论值为：常用 10K 混排文本温态首次正确内容 p95 ≤200ms、稳定流式更新可见延迟 p95 ≤100ms；同口径关键指标和 gzip 超过基线 10% 时触发评审，不能自动视为允许。50K 场景、冷高亮和各高级功能单独定绝对预算。以上均为待量测/待确认的建议，不是当前性能结论，也不能在看到候选数据后随意抬高。
+
+预算冻结记录需填：场景/输入规模、设备与浏览器、冷/温/网络、统计方法、绝对上限、允许增量、基线和确认人。没有预算确认时可以完成测量和优化建议，不能标记性能门槛已通过。若 parser 非瓶颈，不引入块缓存；缓存须另外通过跨块引用、脚注和 rewrite 失效用例。
+
+### R6：代码检视、兼容和正式集成
+
+**目标：** 审查最终实现与上游交界，确认对外声明在实际安装和浏览器中成立。
+
+**检视按数据流进行：**
+
+| 检视面 | 必须回答的问题 | 交付物 |
+|---|---|---|
+| 公共 API/默认值 | 新增、废弃及优先级是否清楚？类型/文档/运行时是否一致？内部节点协议是否被过度承诺？ | API 差异表、类型消费者编译结果 |
+| parser/renderer | 语义属性是否完整？transform 是否修改共享节点？自定义 adapter 的信任边界？ | 输入→节点→DOM 追踪及对应 spec |
+| 状态机/并发 | 哪个状态是事实来源？每条请求和队列由谁失效？卸载如何清理？多实例 id/cache 是否隔离？ | 状态转换表、竞态和生命周期证据 |
+| 安全 | 每个 URL/HTML/SVG/srcdoc 的最后防线？预览权限/网络策略？业务扩展边界？ | R3 评审结论和未关闭问题 |
+| 样式/交互 | 是否依赖 demo CSS 才正常？深色原生控件、长内容和焦点为何这样表现？ | R4 默认截图和实测几何 |
+| 包/依赖 | imports/exports/CSS/peer/external/lazy 是否在产物中成立？Vue 下限安装是否契约一致？ | tarball 清单、严格安装、请求记录 |
+| 可维护性 | 重复规则、过宽 watch、静默 catch、无界缓存/调度、测试专用生产分支？ | 必要的局部简化；不做无证据的大重构 |
+| 测试质量 | 用例能否因目标错误失败？是否依赖顺序/真实网络/固定 sleep？skip/retry 是否掩盖问题？ | 缺口清单、可复现失败和处理结果 |
+
+主 Agent 以最终 diff 独立检查关键实现和证据，不仅复述编码 Agent 报告。审查输出包括位置、触发条件、影响、严重性、修复/接受决定和回归编号。全量发布检视不代替每阶段的小范围 review。
+
+**浏览器与环境矩阵：**
+
+- Chromium 和 WebKit：完整 Markdown CT、核心 Bubble 集成、安全、键盘和默认视觉。WebKit 的已知 Shiki notation 差异必须关闭或明确改变承诺；普通高亮正常不能代替 notation 验收。
+- Firefox：若在组件库支持范围内，增加 CT 或真实消费者主流程、安全和键盘验收；工具无法覆盖时记录实际浏览器人工验证及范围。不得默默不测却宣称所有现代浏览器等价。
+- 真正 Safari/macOS 与触屏设备：WebKit 自动化之外，人工检查焦点、剪贴板权限、局部滚动、100%/200% 缩放；若承诺移动 Safari，至少一台真实 iOS 设备验证。模拟移动 viewport 不等于设备验证。
+- Vue：声明下限 3.3.11 与选定常用版本，分别装包编译和浏览器验收；核对整个依赖图只用一份 Vue。当前 VueUse peer 冲突要通过依赖调整或正式修改兼容声明解决，不以全局 suppress/强制覆盖作为唯一验收依据。
+- Node/pnpm：采用正式合并后的仓库声明，兼顾对外承诺的受支持 Node 版本。旧功能分支 pnpm 9.15.0 与演练 pnpm 10.34.5 的脚本不得直接混跑。
+- SSR：先冻结是否支持。支持则测 Node 导入不访问 window/document，输出语义、安全降级与 hydration 一致，动态功能在客户端恢复；不支持则写明 client-only 接入，不据 docs build 推断支持。
+
+**正式集成：** 先复核已有演练中每项冲突解决和 demo 差异；以用户可见的 feature worktree 为最终目标，保留上游 Bubble resolver、窄屏布局、键盘交互、两套 CT 发现规则与类型范围、Kit peer、exports 和发布脚本。修复 CT 类型检查中 Kit `status`/`data` 错误前确定问题归属，不通过排除文件绕过。功能级验证结束后再将目标上游整合到发布候选，重跑全部受影响门槛；若期间上游又变动，记录是否需要再次同步，避免无限追逐新提交。
+
+**验收：** 合并无未解决冲突；类型检查、全部支持的浏览器路径、严格 peer 和独立检视通过。源码测试和打包消费分别报告。影响整个库的兼容调整单列变更范围，不能藏在 Markdown 样式提交里。
+
+### R7：CI、打包消费者与发布候选
+
+**目标：** 在干净环境对最终候选自动执行验收，并确保用户拿到的包可用。
+
+**CI 分层：**
+
+1. PR 快速层：受影响类型检查、Markdown unit、Chromium CT、必要 Markdown/Bubble/demo E2E；先显式 `--list` 或报告发现数，防止目录调整后零测试通过。新增 Markdown CT 和 demo 必须有实际 job 调用，不能认为 `pnpm test` 自动包含。
+2. 发布/集成层：支持的跨浏览器、安全、固定环境视觉、组件依赖构建、docs/demo 生产构建、打包安装与浏览器消费者。性能在稳定 runner/参考机独立量测，不在波动的共享 CI 里硬判未经校准的毫秒值。
+3. 周期/手工层：复杂压力、长时间内存、真实 Safari/iOS、人工视觉/读屏。每个发布候选必须有适用记录，不因不在每次 PR 运行而永久跳过。
+4. CI 安装浏览器和 OS 依赖；产物按 commit/job/browser 分目录。保留日志、JSON/JUnit、trace、截图 diff、bundle/request 数据；发布前审查所有 retries、skips、预期失败和新增 console/network 错误。关键失败不能靠重试转绿结案。
+
+| 编号 | 消费验证 | 通过条件 |
+|---|---|---|
+| B01 | 构建组件及其必需依赖，pack 后检查 tarball/exports/.d.ts/CSS | 无 workspace:* 残留；入口和样式文件存在；受支持的根/子路径在真实 consumer 编译；不把源码 alias 当作安装证据 |
+| B02 | npm/pnpm 按仓库发布规则安装；Vue 下限/常用版；严格 peer | 不依赖 monorepo 隐式 hoist；依赖完整、无重复 Vue、无未解释的 peer 冲突；当前范围问题闭环 |
+| B03 | 最小 Vite 消费者构建并运行生产预览 | 正文、列表编号、Bubble、主题、代码复制、图表/公式/预览/画廊按承诺工作；静态资源路径正确，无未处理页面错误 |
+| B04 | 纯文本→代码→语言→Shiki/KaTeX/Mermaid，慢网/404/chunk 加载失败 | 实际请求证明按需；未用功能不下载；加载失败时原文可用；CSS/字体随能力正确出现 |
+| B05 | docs 与独立 demo 生产构建并用 preview 验证 | 文档契约与 API 一致；刷新/深链可用，数学懒加载和默认样式正确；demo 源码 build 与 dist consumer 分开报告 |
+| B06 | 对有声明的消费者环境增加 smoke，如 SSR/特定 CSP | 只检验实际承诺的环境；不新增无需求平台，也不把未测环境写成已支持 |
+
+**验收：** 在同一候选 SHA 上通过所有必选 jobs 和消费者检查；CI build artifact 必须来自同一 SHA，防止下载旧包。测试日志中的 installed versions 与依赖快照对应。dist/构建配置/生产依赖变化后重建及重跑相应 consumer；仅改文档不默认重跑构建。
+
+### R8：预发布、业务试用、正式交付与回退
+
+**目标：** 验证真实项目的组合样式、内容和部署约束，产出可发布结论。
+
+1. 按现有发布流程产出预发布包，版本和候选 SHA 一一对应；发布动作按用户授权执行。消费验证先在本地 tarball 完成，不能用“等待发布”跳过预检。
+2. 选择至少一个真实 TinyRobot 聊天业务接入，优先覆盖目前混用 renderer 的场景；记录原 renderer→TrMarkdown 的 props/CSS/主题/流式接入差异和回退方式。业务语料脱敏，不把私有会话加入公开 fixture。
+3. 预定一次完整的业务使用周期（例如 1–2 个工作日，执行前确认）：多轮对话、重新生成、长回答、主题切换、窄屏、代码复制、图表/公式、断网/加载失败。问题按同一缺陷表处理。
+4. 使用受控诊断收集匿名错误类别、功能和耗时；默认不采集原文、代码、私有链接或完整 DOM。组件不内置向外发送内容的诊断服务。
+5. 形成发布记录：能力及默认开关、支持矩阵、预算和实测、三人评分、检视结论、已知限制、完整证据索引、变更说明、迁移示例、回退版本和负责人。
+6. 试用出现 S0/S1 或必选门槛回归即停止推广，按问题范围关闭高级能力/回退先前包并修复；改变包内容后生成新候选，重跑相关门槛，不能复用旧 SHA 的最终签收。
+
+**最终准入：** R0–R7 必选项通过、R8 试用完成且无未关闭发布阻断项；视觉/业务/主 Agent 检视分别留下实际结论。该流程提高可信度，不承诺测试穷尽所有输入或生产绝不会出现缺陷。
+
+### 测试组合与避免组合爆炸
+
+| 层级 | 必测组合 | 可按风险抽样的组合 |
+|---|---|---|
+| 单元 | 分支、边界、时序、固定 seed；不依赖主题/浏览器 | 长语料随机分片扩大采样 |
+| 静态 CT | 语法/feature 每项正常、关闭与失败；默认与覆盖入口 | 每种语法与所有外观 props 的笛卡尔积 |
+| 流式 CT | basic/animated；append/rewrite/reset/finalize；默认/受控异步竞态；reduced motion | 各预设在全部语法上逐组合；先覆盖 preset 本身及最危险交互 |
+| 安全 | 所有宿主注入/URL/iframe 路径，发布 Chromium/WebKit；新增危险路径不抽样 | 大 payload 的扩展集合 |
+| 视觉 | V01 的核心静态语料全组合；高级块至少深浅主题、窄/宽 | 高级块与所有无关 props 的全组合 |
+| 消费 | Vue 下限/常用版；核心静态与高级动态加载；正式包管理器 | 未承诺的任意打包器/框架 |
+
+优先交叉高风险对：rewrite×异步高亮、窄屏×真实 Bubble、dark×原生 task checkbox、低版本 Vue×gallery/生命周期、HTML preview×streaming、引用/脚注×文档重写。任意发现缺陷的组合升级为固定回归，不再只是抽样。
+
+### 验证命令与执行次序
+
+以下是在当前功能分支存在的入口；合并前后必须重读 package.json/配置确认别名与脚本，执行记录保存实际命令。命令块是未来运行清单，本次仅编写文档，没有执行。
+
+```sh
+# 先做发现检查，再执行；Chromium CT 是源码 alias。
+pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --list
+pnpm -F tiny-robot-test exec playwright test -c playwright-ct.webkit.config.ts --list
+pnpm -F @opentiny/tiny-robot type-check
+pnpm -F tiny-robot-test exec vue-tsc --noEmit
+pnpm -F @opentiny/tiny-robot-markdown-demo type-check
+
+# R1 新增脚本后才存在，当前不可当作可运行命令。
+pnpm -F @opentiny/tiny-robot test:markdown:unit
+
+# 源码组件行为；运行前使用 R0 冻结的端口、浏览器和字体。
+pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1
+pnpm -F tiny-robot-test exec playwright test -c playwright-ct.webkit.config.ts --workers=1
+
+# 页面集成与独立 demo：先修正服务身份检查/禁止误复用。
+pnpm -F tiny-robot-test exec playwright test src/markdown/index.spec.ts --workers=1
+TINY_ROBOT_MARKDOWN_DEMO_PORT=3400 pnpm -F @opentiny/tiny-robot-markdown-demo test --workers=1
+
+# 源码验证通过后，发布候选再验证产物；构建含所需工作区依赖。
+pnpm build:components
+pnpm -F docs build
+pnpm -F @opentiny/tiny-robot-markdown-demo build
+node scripts/test-package-consumer.mjs
+TINY_ROBOT_CONSUMER_VUE_VERSION=3.3.11 node scripts/test-package-consumer.mjs
+git diff --check
+```
+
+补充约束：
+
+- 当前 consumer 脚本硬校验 pnpm 9.15.0；正式集成前适配为合并后的包管理器和依赖 pack 范围，不为了跑旧脚本降级上游工具链。
+- `pnpm test:package-install` 为 develop/演练侧入口，当前功能分支尚无该根脚本；合并后确认存在再运行。发布脚本测试和其他受影响组件测试也按上游规则保留。
+- source CT、页面 E2E、demo（即使生产构建）均需检查 alias，不能默认代表 dist。最终发布证据必须包含脱离 monorepo 的 tarball 消费者。
+- SSR/Firefox/安全/性能的新入口在对应阶段实现后登记实际命令；不提供看似已存在的虚构脚本。检查 lint 使用不带 `--fix` 的窄范围命令；根 `pnpm lint` 当前会自动修改文件，不作为只读验收默认入口。
+- 先 unit/窄范围 type-check/受影响 CT，后完整回归、构建和 consumer。通过后只有新改动、失败或未解决风险才重跑；最终候选收齐一次完整、同 SHA 的验收证据。
+
+### 发布阻断项与完成清单
+
+| 门禁 | 必须满足 | 当前状态 |
+|---|---|---|
+| G0 范围/可复现 | 支持矩阵、依赖快照、原文/预览信任边界、性能预算、服务身份冻结 | 待执行 |
+| G1 单元/功能 | U/C/I 适用用例通过；修复有回归；新增逻辑覆盖率达标；整体覆盖率达到目标，或对既有缺口有已批准且不下降的分阶段计划 | 有历史基线，覆盖率入口、测量基线及最终验收待执行 |
+| G2 安全 | SEC 全部适用路径通过，预览权限/外联策略明确，无可达未处置高风险缺陷 | 待专项审查与执行 |
+| G3 UI/无障碍 | 设计表、固定截图、真实 Bubble 几何、键盘/读屏、三人盲评完成 | 自动化有部分基线，人工评审待完成 |
+| G4 性能 | 冻结预算后，支持规模内延迟/体积/资源/稳定性达标 | 待端到端量测与预算确认 |
+| G5 检视/兼容/集成 | 独立检视结案；develop 集成、WebKit 差异、Vue peer 和 CT 类型问题收口 | 待执行 |
+| G6 CI/产物 | 所有必选 jobs 对同一 SHA 通过，tarball 安装/生产运行和懒加载成立 | 原分支有历史证据，最终候选待执行 |
+| G7 业务/发布 | 实际业务试用、文档迁移、已知限制和回退材料完整 | 待执行 |
+
+只有 G0–G7 完成，才能将本路线写为“可建议正式发布”。不以通过率、测试总数或完成百分比替代门禁；一个必选安全或兼容项失败就不能宣布就绪。对不准备交付的可选能力，可正式收窄导出/文档与支持矩阵，并验证安全回退后重新验收；不得继续承诺完整功能却把已知失败记为可忽略。
+
+### 下一轮执行状态与证据模板
+
+| 阶段 | 状态 | 下一步 |
+|---|---|---|
+| R0 | 进行中 | 已记录 HEAD、工具基线、Vue peer、已有 worktree 的高风险暂存状态；待完成 API/语料/发现规则/SSR 支持决策 |
+| R1 | 部分完成 | R1a 纯流式逻辑单测已验收；R1b 仍需补 scheduler 状态、parser 映射、URL 策略及 async guard 测试 |
+| R2 | 待执行 | 扩展组件/集成异常与多实例场景 |
+| R3 | 待执行 | 决定预览权限/外联，完成专项安全与资源约束 |
+| R4 | 待执行 | demo 收口与有选择迁移；节点设计、UI、无障碍和三人评审 |
+| R5 | 待执行 | 基线、预算、端到端量测和必要优化 |
+| R6 | 待执行 | 独立检视、兼容问题及正式集成 |
+| R7 | 待执行 | CI 补齐、同候选构建/打包消费验收 |
+| R8 | 待执行 | 预发布业务试用、发布建议与回退准备 |
+
+### R1a 记录（2026-11-23）：纯流式逻辑单测基础
+
+- 在 components 包增加 Markdown 专用 Vitest 1.6.1 入口及 V8 coverage provider。Vitest 版本与 components 当前 Vite 5.4.21 配套；首次试跑发现 workspace 已解析的 Vitest 4.1.12 需要更新的 Vite `module-runner` export，无法在 Vite 5 环境启动，因此采用 Vite 5 可运行的 Vitest 1.x。该工具版本选择仅用于开发测试，不进入生产依赖。
+- 新增 13 项纯逻辑用例，覆盖 `markdownFenceScanner`（空/非 fence、开放与闭合、CRLF/CR 偏移、marker/闭合规则、info string、helper）、`streamTokenPatch`（append/delete/replace/equal/empty/identical）、token birth remap，以及 grapheme 的 CJK、组合符、肤色/ZWJ emoji 和 `Intl.Segmenter` 不存在时的 unicode-segmenter fallback。
+- 纳入 coverage 的三个高风险纯模块由显式 `include` 选择，不使用目录级排除；语句、分支、函数和行覆盖均为 100%，高于 R1 对核心模块 95%/90% 的门槛。报告输出到 ignored 的 `packages/components/coverage/markdown-unit`。
+- 独立验收：`pnpm -F @opentiny/tiny-robot test:markdown:unit:coverage`（13 passed，四项 coverage 均 100%）；`pnpm -F @opentiny/tiny-robot type-check`（通过）；`pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase1.spec.ts`（4 passed）；`git diff --check`（通过）。
+- 覆盖边界：这是三个显式选取源文件的 unit coverage，不是整个 Markdown 组件或所有新增代码的覆盖率声明；Playwright CT 不计入该百分比。R1b 需扩展 scheduler/reveal 状态、parser token-node 转换、URL 策略与异步 parser/highlight guard 的可控时序测试，并相应纳入 scoped coverage 或给出为何通过浏览器 CT 验收的理由。
+- 状态：R1a 已由主 Agent 检视并通过；R1 整体继续进行中。R0 仍待完成 API/语料/支持声明与依赖复现策略冻结；本记录不改变其状态。
+
+顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
+
+每个实际验收项在执行时追加如下记录，保存在本路线的阶段日志或 CI artifact 中；日志只保存长期结论和证据索引，不把大量二进制/运行输出提交进源码：
+
+```text
+阶段/用例编号：R? / U01、C03、SEC04……
+状态：待执行 / 进行中 / 失败 / 通过 / 条件不适用（理由）
+候选 commit / 上游基线 / 是否含未提交生产差异：
+依赖快照、Node/pnpm/Vue/浏览器/OS/字体/DPR：
+测试层：unit / source CT / source E2E / dist consumer / 人工
+输入 fixture / 配置 / chunk 序列或随机 seed：
+实际命令与开始结束时间：
+预期不变量 / 实际结果 / 错误与重试：
+日志、trace、截图、请求图、性能原始数据的路径或 artifact：
+缺陷严重性、位置、修复 commit 和回归编号：
+主 Agent 检视结论 / 人工验收人：
+预算或兼容例外、范围、负责人和关闭条件：
+下步与文档进度更新：
+```
+
+编码子代理的阶段提示至少包含目标契约、允许文件范围、现有测试、需新增的具体用例编号、禁止回归的安全/源码保真边界、建议窄范围命令及必须回报的证据。主 Agent 验收后更新本表再本地提交；编码完成但验收失败应继续标记进行中。
 
 ## 每阶段工作记录模板
 

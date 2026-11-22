@@ -45,7 +45,9 @@
   "scripts": {
     "dev": "vue-tsc && vite build --watch",
     "build": "vue-tsc && vite build",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "vue-tsc --noEmit",
+    "test:markdown:unit": "vitest run --config vitest.markdown.config.ts",
+    "test:markdown:unit:coverage": "vitest run --config vitest.markdown.config.ts --coverage"
   },
   "peerDependencies": {
     "dompurify": "^3.3.1",
@@ -85,12 +87,14 @@
     "@types/node": "^22.13.17",
     "@vitejs/plugin-vue": "^4.5.2",
     "@vitejs/plugin-vue-jsx": "^4.1.2",
+    "@vitest/coverage-v8": "^1.6.1",
     "dompurify": "^3.3.1",
     "less": "^4.2.2",
     "markdown-it": "^14.1.0",
     "typescript": "^5.2.2",
     "vite": "^5.0.8",
     "vite-plugin-dts": "^4.5.3",
+    "vitest": "^1.6.1",
     "vue": "^3.3.11",
     "vue-tsc": "^2.2.8"
   },
