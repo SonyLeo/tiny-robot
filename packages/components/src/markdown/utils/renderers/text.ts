@@ -1,4 +1,4 @@
-import { h, type VNodeChild } from 'vue'
+import { createCommentVNode, h, type VNodeChild } from 'vue'
 import StreamAnimatedText from '../../components/stream/StreamAnimatedText.vue'
 import { countTextGraphemes } from '../../stream/grapheme'
 import { sanitizeMarkdownHtml, sanitizeMarkdownHtmlElement } from '../html'
@@ -44,7 +44,7 @@ export const renderTextNode = (
       const resolvedElement = sanitizeMarkdownHtmlElement(node.tag || '', node.attrs)
 
       if (!resolvedElement) {
-        return undefined
+        return createCommentVNode('tr-markdown-sanitized-html')
       }
 
       return h(
