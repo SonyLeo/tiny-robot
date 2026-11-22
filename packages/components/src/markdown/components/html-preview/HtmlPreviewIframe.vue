@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { HTML_PREVIEW_AUTO_HEIGHT_MESSAGE_TYPE, HTML_PREVIEW_SRCDOC_MAX_LENGTH } from './const'
-import { buildStaticSrcDoc } from './utils'
+import { HTML_PREVIEW_AUTO_HEIGHT_MESSAGE_TYPE, HTML_PREVIEW_SRCDOC_MAX_LENGTH, MAX_HTML_PREVIEW_HEIGHT } from './const'
+import { buildStaticSrcDoc, normalizeHtmlPreviewHeight } from './utils'
 
 const props = withDefaults(
   defineProps<{
@@ -19,7 +19,8 @@ const props = withDefaults(
 
 const frameId = `tr-markdown-html-preview-${Math.random().toString(36).slice(2)}`
 const iframeRef = ref<HTMLIFrameElement | null>(null)
-const height = ref(props.defaultHeight)
+const defaultHeight = computed(() => normalizeHtmlPreviewHeight(props.defaultHeight))
+const height = ref(defaultHeight.value)
 const tooLarge = computed(() => (props.content || '').length > HTML_PREVIEW_SRCDOC_MAX_LENGTH)
 const srcDoc = computed(() => {
   if (tooLarge.value) return ''
@@ -40,18 +41,18 @@ const handleMessage = (event: MessageEvent) => {
   const nextHeight = Number(data.height)
   if (!Number.isFinite(nextHeight) || nextHeight <= 0) return
 
-  height.value = Math.max(props.defaultHeight, nextHeight)
+  height.value = Math.min(MAX_HTML_PREVIEW_HEIGHT, Math.max(defaultHeight.value, Math.ceil(nextHeight)))
 }
 
 watch(
   () => props.defaultHeight,
   (nextHeight) => {
-    height.value = nextHeight
+    height.value = normalizeHtmlPreviewHeight(nextHeight)
   },
 )
 
 watch(srcDoc, () => {
-  height.value = props.defaultHeight
+  height.value = defaultHeight.value
 })
 
 onMounted(() => {

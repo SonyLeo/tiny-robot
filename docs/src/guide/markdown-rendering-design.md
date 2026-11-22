@@ -38,16 +38,16 @@ animated 模式在解析稳定内容后继续经过 block diff、reveal queue、
 
 ### 职责划分
 
-| 层 | 当前职责 | 主要位置 |
-|---|---|---|
-| 公共组件/API | props 默认值、能力配置、上下文、独立/Bubble 共用入口 | `TrMarkdown.vue`、`index.type.ts`、`context.ts` |
-| 输入与流状态 | stable content、临时 tail、未完成结构 hold、平滑边界 | `runtime/useMarkdownStreamStateRuntime.ts`、`stream/useMarkdownStreamState.ts`、`useIncompleteMarkdown.ts`、`useMarkdownSmoother.ts` |
-| 语法解析 | markdown-it 规则/插件及 token 到 TinyRobot 节点的转换 | `parser/markdownItAdapter.ts`、`parser/*Plugin.ts` |
-| 内部节点协议 | parser 与 Vue renderer 之间的当前约定 | `TrMarkdownRenderNode`，定义于 `index.type.ts` |
-| 渲染 | 按节点类别分发到语义组件，集中处理默认与覆盖组件 props | `utils/render.ts`、`utils/renderers/*`、`NodeRenderer.ts` |
-| 高级呈现 | 代码围栏、HTML 预览、Mermaid、KaTeX、脚注、alerts、图片 gallery、citation | `components/*`、`utils/*` |
-| 主题和排版 | TinyRobot theme tokens、Markdown 私有 CSS variables、default/bubble/article 变体 | `styles/markdown.less`、主题 provider |
-| 质量面 | 组件契约、集成 smoke、固定 fixture、演示及性能观测 | `packages/test/src/markdown-ct/*`、`packages/test/src/markdown/*`、`packages/markdown-demo/*` |
+| 层           | 当前职责                                                                         | 主要位置                                                                                                                             |
+| ------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 公共组件/API | props 默认值、能力配置、上下文、独立/Bubble 共用入口                             | `TrMarkdown.vue`、`index.type.ts`、`context.ts`                                                                                      |
+| 输入与流状态 | stable content、临时 tail、未完成结构 hold、平滑边界                             | `runtime/useMarkdownStreamStateRuntime.ts`、`stream/useMarkdownStreamState.ts`、`useIncompleteMarkdown.ts`、`useMarkdownSmoother.ts` |
+| 语法解析     | markdown-it 规则/插件及 token 到 TinyRobot 节点的转换                            | `parser/markdownItAdapter.ts`、`parser/*Plugin.ts`                                                                                   |
+| 内部节点协议 | parser 与 Vue renderer 之间的当前约定                                            | `TrMarkdownRenderNode`，定义于 `index.type.ts`                                                                                       |
+| 渲染         | 按节点类别分发到语义组件，集中处理默认与覆盖组件 props                           | `utils/render.ts`、`utils/renderers/*`、`NodeRenderer.ts`                                                                            |
+| 高级呈现     | 代码围栏、HTML 预览、Mermaid、KaTeX、脚注、alerts、图片 gallery、citation        | `components/*`、`utils/*`                                                                                                            |
+| 主题和排版   | TinyRobot theme tokens、Markdown 私有 CSS variables、default/bubble/article 变体 | `styles/markdown.less`、主题 provider                                                                                                |
+| 质量面       | 组件契约、集成 smoke、固定 fixture、演示及性能观测                               | `packages/test/src/markdown-ct/*`、`packages/test/src/markdown/*`、`packages/markdown-demo/*`                                        |
 
 `TrMarkdownParserAdapter` 目前是实现插槽，不是成熟稳定的任意 parser 扩展协议。适配器必须产生 renderer 认得的当前节点协议。未通过真实第二实现验证前，不把内部节点协议升级为公共通用 IR，不为理论上的多 parser 提前增加版本、能力协商或通用插件面。
 
@@ -162,9 +162,9 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 ### HTML preview 权限与外联
 
 - raw HTML 的宿主 DOM 净化与 fenced HTML 的 iframe 预览是不同安全模型，分别验收。预览即使允许脚本，也不得访问宿主 DOM、宿主存储或驱动顶层导航。
-- 当前默认 sandbox 为 `allow-scripts allow-forms allow-modals`，配置 API 还允许自定义 sandbox；上线前须逐项说明必要性，检查危险组合，确定是否收窄或限制覆盖。不得为了让样例运行而加入 `allow-same-origin` 与脚本的危险组合。
-- sandbox 不等于网络隔离。须明确图片、字体、脚本、fetch、表单等外联是否允许，以及预览由谁、在何种操作后启用。若选受限预览，应通过 CSP、资源策略和自动化请求拦截验证；不能把“没有 same-origin 权限”描述为“不向外发送数据”。默认权限、CSP、启动方式或 sandbox 覆盖规则的调整属于需同步文档的行为变更。
-- iframe 高度消息校验发送窗口、实例标识、消息类型、数值有效性和范围；来自 opaque origin 的消息不能仅凭 origin 字符串判为可信。卸载后移除监听；伪造消息不得改变其他实例。
+- 当前默认 sandbox 为 `allow-scripts`，保留 inline script 运行所需能力，同时保持 opaque origin；forms、modals、popups、same-origin 与 top navigation 均不授予。`sandbox` 配置仍可传入，但组件只保留 `allow-scripts` 及明确列入安全白名单的非宿主 token（当前为 downloads、orientation-lock、pointer-lock、presentation），未知或危险 token 会被过滤，不能借配置恢复宿主权限。
+- sandbox 不等于网络隔离。HTML preview 的 `srcdoc` 在攻击者内容之前注入 CSP：`default-src 'none'`，仅允许同文档 inline `script`/`style`；图片、媒体、字体、外部脚本/样式、`fetch`/XHR/WebSocket、frame、worker、manifest、object 与 form action 均禁止。meta CSP 不承担 `frame-ancestors` 等仅响应头有效的指令；opaque iframe 隔离、CSP 与真实请求拦截 CT 共同构成默认外联边界。默认权限、CSP、启动方式或 sandbox 覆盖规则的调整属于需同步文档的行为变更。
+- preview 默认高度会归一化为有限整数 `120..1200px`（120px 保证最小可用预览，1200px 避免配置或消息占满页面）；auto-height 消息也受同一上限约束。消息处理校验发送窗口、实例标识、类型和数值；opaque origin 不可单独作为信任依据。卸载后移除监听，伪造消息不得改变其他实例。
 - 宿主净化、KaTeX trust、Mermaid security level、危险 URL、iframe 隔离和敏感内容外联策略均是发布安全边界。不得因渲染失败放宽安全配置。
 
 ### 体验与无障碍

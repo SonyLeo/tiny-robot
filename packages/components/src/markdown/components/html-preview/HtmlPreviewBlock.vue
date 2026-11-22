@@ -42,7 +42,7 @@ const props = withDefaults(
     fileName: 'preview.html',
     highlight: true,
     highlightEngine: 'highlightjs',
-    sandbox: 'allow-scripts allow-forms allow-modals',
+    sandbox: 'allow-scripts',
     streamingActive: false,
     streamingMode: 'auto',
   },

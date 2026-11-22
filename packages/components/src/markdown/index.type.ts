@@ -41,6 +41,11 @@ export interface TrMarkdownHtmlPreviewConfig {
   defaultHeight?: number
   defaultMode?: TrMarkdownHtmlPreviewMode
   fileName?: string
+  /**
+   * Additional non-host sandbox capabilities. Dangerous tokens such as
+   * allow-forms, allow-modals, allow-popups, allow-same-origin and navigation
+   * tokens are removed before the iframe is created.
+   */
   sandbox?: string
   streamingMode?: TrMarkdownHtmlPreviewStreamingMode
 }

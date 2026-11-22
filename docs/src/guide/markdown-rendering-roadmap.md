@@ -666,17 +666,17 @@ git diff --check
 
 ### 下一轮执行状态与证据模板
 
-| 阶段 | 状态     | 下一步                                                                                                                                                                        |
-| ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R0   | 进行中   | 已记录 HEAD、工具基线、Vue peer、worktree 隔离和 CT 发现；补充了测试责任映射；待依赖策略、demo 测试器一致性和服务身份收敛                                                     |
-| R1   | 部分完成 | R1a–R1d 覆盖核心算法、state/tail、parser 映射及 citation/footnote/preview 纯工具；58 项 unit 通过；parser 文件仍低于核心发布目标，URL 最终使用策略留待 R3，生命周期由 CT 验收 |
-| R2   | 进行中   | R2a parser 同步 throw/异步 reject 已增加安全文本回退与 CT；继续覆盖组件/集成异常和多实例场景                                                                                  |
-| R3   | 待执行   | 决定预览权限/外联，完成专项安全与资源约束                                                                                                                                     |
-| R4   | 待执行   | demo 收口与有选择迁移；节点设计、UI、无障碍和三人评审                                                                                                                         |
-| R5   | 待执行   | 基线、预算、端到端量测和必要优化                                                                                                                                              |
-| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                                  |
-| R7   | 待执行   | CI 补齐、同候选构建/打包消费验收                                                                                                                                              |
-| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                            |
+| 阶段 | 状态     | 下一步                                                                                                                                                           |
+| ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                            |
+| R1   | 部分完成 | R1a–R1e 覆盖核心算法、state/tail、parser 映射及纯工具；58 项 unit 通过，整体 97.84/94.97/98.8%；parser adapter 达 95/90 门槛；URL policy 与 Vue wrapper 缺口待续 |
+| R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                |
+| R3   | 进行中   | R3a HTML Preview sandbox/CSP、外联阻断与高度边界已验证；SEC01/02 其他宿主 URL/XSS 路径和依赖审查仍待做                                                           |
+| R4   | 待执行   | demo 收口与有选择迁移；节点设计、UI、无障碍和三人评审                                                                                                            |
+| R5   | 待执行   | 基线、预算、端到端量测和必要优化                                                                                                                                 |
+| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                     |
+| R7   | 待执行   | CI 补齐、同候选构建/打包消费验收                                                                                                                                 |
+| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                               |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
 
@@ -703,9 +703,21 @@ git diff --check
 - R1d 新增 17 项 citations、footnotes 和 HTML Preview 纯工具测试。覆盖冻结原始树不被污染、嵌套投影、重复应用、从原始树清空、数学区间跳过；脚注 sub-id/回跳锚点与配置；preview 配置、HTML fence body 原文和 srcdoc 派生注入。没有修改生产实现或引入新依赖。
 - 主 Agent 独立验收：`pnpm -F @opentiny/tiny-robot test:markdown:unit:coverage`（5 文件、58 passed）；`test:markdown:core:coverage`（58 passed）；phase0 + phase1 + streaming source CT（13 passed，日志 `/tmp/markdown-r1c-ct-review.log`）；组件 type-check、Prettier 与 `git diff --check` 通过。覆盖率日志 `/tmp/markdown-r1cd-unit-review.log` 与 `/tmp/markdown-r1cd-core-review.log` 是本地临时证据，长期可由上述入口重跑。
 - 显式 unit scope 的 statements/lines **93.63%**、branches **92.42%**、functions **97.56%**；核心四个 stream 算法 statements/lines **98.28%**、branches **96%**、functions **100%**，95/90 门槛保持不变。footnotes/preview utils 为四项 100%，citations 为 99.05%/98.52%/100%。这些数值不是整个组件、Vue template 或 dist 的覆盖率。
-- 文件级剩余缺口：parser adapter 为 statements/lines 82.84%、branches 80.91%、functions 94.11%，尚未达到核心 95/90 发布目标；smoother branches 88.46%，stream state 的 Vue computed wrapper 仍由浏览器层执行。当前提交只补测试，不能把总体高数字当作每个模块达标。后续对 parser 缺失语义补例；纯函数与生命周期责任继续分开。
-- 发现并登记：preview `defaultHeight` 当前将负数/NaN 透传，这些测试记录现状，不构成认可；R3 必须决定并实施有界高度策略。srcdoc 字符串测试也不能证明 iframe 网络隔离。URL 最终 DOM 安全和自定义 adapter/props/citation 输入仍由 R3 的 SEC01/02 处理。
-- 状态：R1c/R1d 子阶段验收通过；R1 整体保留部分完成。R2a 接着处理 parser reject/同步 throw 的可读原文回退、旧请求失效和错误恢复；不以文档提醒代替修复及回归。
+- R1b 时 parser adapter 基线为 statements/lines 82.84%、branches 80.91%、functions 94.11%；R1e 后该文件已达到阶段 95/90 目标。当前仍较低的是 smoother branches 88.46% 与 stream state Vue wrapper 的逐文件 unit coverage；其生命周期和可见状态由浏览器 CT 承担，不能用总体百分比替代逐路径审查。
+- R1e adapter 补充公共 parser 输入语义后，主 Agent 独立全量复跑为 97.05% statements/lines、90.74% branches、100% functions；adapter 达到阶段 95/90 门槛。整体 unit scope 为 97.84/94.97/98.8%，核心 stream scope 为 98.28/96/100。少量未覆盖 token 防御分支无法由正常 Markdown 输入生成，保留为合理不可达项，不构造私有 token 假测。新增 Vue runtime wrapper 的逐文件覆盖仍需 R2/R7 评估其 CT 证据是否充分。
+- R0 demo Playwright runner 固定到 1.62.0，与 CT runner/adapter 版本一致；显式选 Chromium，保留本地 channel 覆盖。demo 2 项测试、type-check、build 通过。Playwright 浏览器 revision 随 runner 固定；仓库依赖可复现策略仍未解决，因此 R0 不结案。
+- R2b 的 highlight failure CT 验证 current reject 后精确源码可读、错误旧 HTML 不残留、后续成功恢复、stale reject 不影响新结果及卸载不泄漏；主 Agent 独立复跑 phase1 CT 6 passed，test vue-tsc 通过。
+- 发现并登记：preview `defaultHeight` 曾将负数/NaN 透传，srcdoc 字符串测试也不能证明 iframe 网络隔离；这些缺口由 R3a 收口。
+
+### R3a 记录（2026-11-23）：HTML Preview 默认隔离与资源边界
+
+- 默认 sandbox 收窄为 `allow-scripts`，保留已有 inline helper/preview script 与 auto-height，同时保持 opaque origin；forms、modals、popups、same-origin、top navigation 等宿主权限不可由自定义字符串恢复。自定义配置只保留 `allow-scripts`、`allow-downloads`、`allow-orientation-lock`、`allow-pointer-lock`、`allow-presentation`，未知 token 丢弃。
+- srcdoc 在攻击者 HTML 前注入 CSP：`default-src 'none'`，仅 `script-src 'unsafe-inline'` 与 `style-src 'unsafe-inline'`；img、media、font、外部 script/style、connect、object、frame、child、worker、manifest 和 form action 均禁止。`frame-ancestors` 未放入 meta CSP，因为该指令在 meta 中无效；iframe opaque sandbox 负责宿主隔离。
+- 默认高度和配置高度归一化为有限整数 `120..1200px`，auto-height 消息使用同一上限；恶意负数、NaN、Infinity、超大配置和超大内容均有回归。
+- 新增真实 Chromium/WebKit CT：`page.route('**/*')` 观测并阻断 `/canary/` 请求，fixture 覆盖图片、音频、视频、stylesheet、外部 script、fetch 和 form，确认请求数为零；验证 inline script、parent DOM/top navigation/popup 阻断、合法 auto-height 和跨实例 postMessage 隔离。主 Agent 独立复跑 Chromium 3 passed、WebKit 3 passed。
+- 默认高度、内容报告高度负值/NaN/Infinity/超大值均受限；unit/CT 对照 `120..1200px` 区间。设计文档明确 meta CSP 不依赖无效的 `frame-ancestors`。
+- 主 Agent 独立复跑组件 type-check、test vue-tsc、HTML Preview unit 及 R1 全量 unit/core coverage、diff check 均通过。未运行组件生产 build/tarball consumer，R3a 子阶段通过但 R3 和 G2 仍进行中。
+- 状态：R1c/R1d/R1e、R2a/R2b 和 R3a 子阶段验收通过；R0–R3 整体均未全部完成，R4–R8 待执行。
 
 顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
 

@@ -9,8 +9,10 @@ import {
   containsScript,
   isFullHtmlDocument,
   isHtmlContentClosed,
+  normalizeHtmlPreviewHeight,
   parseHtmlFenceTail,
   resolveHtmlPreviewConfig,
+  resolveHtmlPreviewSandbox,
 } from './utils'
 
 describe('resolveHtmlPreviewConfig', () => {
@@ -38,7 +40,7 @@ describe('resolveHtmlPreviewConfig', () => {
         downloadable: false,
         enabled: false,
         fileName: 'custom.html',
-        sandbox: 'allow-scripts',
+        sandbox: 'allow-scripts allow-downloads',
         streamingMode: 'defer',
       }),
     ).toEqual({
@@ -48,20 +50,35 @@ describe('resolveHtmlPreviewConfig', () => {
       downloadable: false,
       enabled: false,
       fileName: 'custom.html',
-      sandbox: 'allow-scripts',
+      sandbox: 'allow-scripts allow-downloads',
       streamingMode: 'defer',
     })
     expect(resolveHtmlPreviewConfig({ streamingMode: 'live' })).toMatchObject({ enabled: true, streamingMode: 'live' })
   })
 
   it('passes explicit height boundaries through without an implicit clamp', () => {
-    expect(resolveHtmlPreviewConfig({ defaultHeight: 0 }).defaultHeight).toBe(0)
-    expect(resolveHtmlPreviewConfig({ defaultHeight: -20 }).defaultHeight).toBe(-20)
-    expect(resolveHtmlPreviewConfig({ defaultHeight: Number.NaN }).defaultHeight).toBeNaN()
+    expect(normalizeHtmlPreviewHeight(0)).toBe(120)
+    expect(normalizeHtmlPreviewHeight(-20)).toBe(120)
+    expect(normalizeHtmlPreviewHeight(Number.NaN)).toBe(400)
+    expect(normalizeHtmlPreviewHeight(Number.POSITIVE_INFINITY)).toBe(400)
+    expect(normalizeHtmlPreviewHeight(99999.9)).toBe(1200)
+    expect(resolveHtmlPreviewConfig({ defaultHeight: 0 }).defaultHeight).toBe(120)
+    expect(resolveHtmlPreviewConfig({ defaultHeight: -20 }).defaultHeight).toBe(120)
+    expect(resolveHtmlPreviewConfig({ defaultHeight: Number.NaN }).defaultHeight).toBe(400)
+    expect(resolveHtmlPreviewConfig({ defaultHeight: 99999.9 }).defaultHeight).toBe(1200)
     expect(resolveHtmlPreviewConfig({ defaultHeight: undefined, fileName: undefined })).toMatchObject({
       defaultHeight: DEFAULT_HTML_PREVIEW_HEIGHT,
       fileName: 'preview.html',
     })
+  })
+
+  it('filters sandbox capabilities that can reach the host or escape the iframe', () => {
+    expect(
+      resolveHtmlPreviewSandbox(
+        'allow-scripts allow-forms allow-modals allow-popups allow-same-origin allow-top-navigation allow-downloads',
+      ),
+    ).toBe('allow-scripts allow-downloads')
+    expect(resolveHtmlPreviewSandbox('allow-forms allow-modals')).toBe(DEFAULT_HTML_PREVIEW_SANDBOX)
   })
 })
 
@@ -101,13 +118,15 @@ describe('HTML preview pure helpers', () => {
       content: '<head><title>x</title></head><body>x</body>',
       frameId: 'frame<1',
     })
-    expect(injected).toContain('<head><meta charset="utf-8">')
+    expect(injected).toContain('<head><meta http-equiv="Content-Security-Policy"')
+    expect(injected).toContain("default-src 'none'")
+    expect(injected).toContain("script-src 'unsafe-inline'")
     expect(injected).toContain('frame\\u003c1')
     expect(injected).toContain(HTML_PREVIEW_AUTO_HEIGHT_MESSAGE_TYPE)
     expect(injected).toContain('background: #fff')
 
     const htmlWithoutHead = buildStaticSrcDoc({ content: '<html><body>fragment</body></html>', frameId: 'frame-2' })
-    expect(htmlWithoutHead).toContain('<html><head><meta charset="utf-8">')
+    expect(htmlWithoutHead).toContain('<html><head><meta http-equiv="Content-Security-Policy"')
     expect(htmlWithoutHead).toContain('<body>fragment</body>')
 
     const fragment = buildStaticSrcDoc({ content: '<p>fragment</p>', frameId: 'frame-3' })

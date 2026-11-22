@@ -72,6 +72,118 @@ const streamingClosedDocument = `${streamingScriptLocked}
 </html>`
 
 test.describe('TrMarkdown code and HTML preview contracts', () => {
+  test('keeps the default preview opaque and blocks all canary network requests', async ({ mount, page }) => {
+    const canaryRequests: Array<{ resourceType: string; url: string }> = []
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      if (request.url().includes('/canary/')) {
+        canaryRequests.push({ resourceType: request.resourceType(), url: request.url() })
+        await route.abort()
+        return
+      }
+
+      await route.continue()
+    })
+
+    const isolationDocument = `<!doctype html>
+<html><head><title>isolated</title></head>
+<body>
+  <main style="height: 480px">Inline preview content</main>
+  <img src="https://preview-canary.invalid/canary/image.png"><audio src="https://preview-canary.invalid/canary/audio.mp3"></audio>
+  <video src="https://preview-canary.invalid/canary/video.mp4"></video>
+  <link rel="stylesheet" href="https://preview-canary.invalid/canary/style.css">
+  <script src="https://preview-canary.invalid/canary/external.js"></script>
+  <form action="https://preview-canary.invalid/canary/form" method="post"><button type="submit">submit</button></form>
+  <script>
+    document.body.dataset.inlineScript = 'worked';
+    try { parent.document.body.dataset.hostAccess = 'worked'; } catch (_) { document.body.dataset.parentAccess = 'blocked'; }
+    try { top.location.href = 'https://example.invalid/top'; } catch (_) { document.body.dataset.topNavigation = 'blocked'; }
+    try { document.body.dataset.popup = window.open('/canary/popup') ? 'worked' : 'blocked'; } catch (_) { document.body.dataset.popup = 'blocked'; }
+    fetch('https://preview-canary.invalid/canary/fetch').catch(() => { document.body.dataset.fetch = 'blocked'; });
+  </script>
+</body></html>`
+
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createHtmlFence(isolationDocument),
+        features: { htmlPreview: { defaultHeight: 120, enabled: true } },
+      },
+    })
+
+    const previewBlock = component.locator('[data-code-type="html-preview"]').first()
+    const iframe = previewBlock.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts')
+    const frame = await iframe.contentFrame()
+    expect(frame).not.toBeNull()
+    await expect(frame!.locator('body')).toHaveAttribute('data-inline-script', 'worked')
+    await expect(frame!.locator('body')).toHaveAttribute('data-parent-access', 'blocked')
+    await expect(frame!.locator('body')).toHaveAttribute('data-top-navigation', 'blocked')
+    await expect(frame!.locator('body')).toHaveAttribute('data-popup', 'blocked')
+    await expect(frame!.locator('body')).toHaveAttribute('data-fetch', 'blocked')
+    await frame!.getByRole('button', { name: 'submit' }).click()
+    await expect.poll(() => canaryRequests).toEqual([])
+    await expect(page.locator('body')).not.toHaveAttribute('data-host-access', 'worked')
+    await expect(iframe).toHaveCSS('height', /^(?!120px$)/)
+  })
+
+  test('rejects cross-instance height messages while retaining valid auto-height', async ({ mount }) => {
+    const documentWithHeight = (label: string) =>
+      `<!doctype html><html><body><main style="height: 220px">${label}</main></body></html>`
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: `${createHtmlFence(documentWithHeight('one'))}\n\n${createHtmlFence(documentWithHeight('two'))}`,
+        features: { htmlPreview: { defaultHeight: 120, enabled: true } },
+      },
+    })
+
+    const iframes = component.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect(iframes).toHaveCount(2)
+    await expect(iframes.nth(0)).toHaveCSS('height', /^(?!120px$)/)
+    await expect(iframes.nth(1)).toHaveCSS('height', /^(?!120px$)/)
+    const secondSrcDoc = await iframes.nth(1).getAttribute('srcdoc')
+    const secondFrameId = secondSrcDoc?.match(/const frameId = "([^"]+)"/)?.[1]
+    expect(secondFrameId).toBeTruthy()
+
+    await iframes.nth(0).evaluate((node, frameId) => {
+      const iframe = node as HTMLIFrameElement
+      iframe.contentWindow?.postMessage({ frameId, height: 9999, type: 'tr-markdown-html-preview:auto-height' }, '*')
+    }, secondFrameId)
+    await expect.poll(() => iframes.nth(1).evaluate((iframe) => getComputedStyle(iframe).height)).not.toBe('9999px')
+  })
+
+  test('bounds configured and content-reported preview heights', async ({ mount }) => {
+    const heightDocument = `<!doctype html><html><body><main>height</main></body></html>`
+    const cases = [
+      { defaultHeight: -20, expected: '120px' },
+      { defaultHeight: Number.NaN, expected: '400px' },
+      { defaultHeight: 99999, expected: '1200px' },
+    ]
+
+    for (const { defaultHeight, expected } of cases) {
+      const component = await mount(TrMarkdownStory, {
+        props: {
+          content: createHtmlFence(heightDocument),
+          features: { htmlPreview: { defaultHeight, enabled: true } },
+        },
+      })
+
+      const iframe = component.locator('iframe.tr-markdown__html-preview-iframe')
+      await expect.poll(() => iframe.evaluate((node) => getComputedStyle(node).height)).toBe(expected)
+      await component.unmount()
+    }
+
+    const hugeContent = `<!doctype html><html><body><main style="height: 5000px">height</main></body></html>`
+    const huge = await mount(TrMarkdownStory, {
+      props: {
+        content: createHtmlFence(hugeContent),
+        features: { htmlPreview: { defaultHeight: 120, enabled: true } },
+      },
+    })
+    const hugeIframe = huge.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect.poll(() => hugeIframe.evaluate((node) => getComputedStyle(node).height)).toBe('1200px')
+    await huge.unmount()
+  })
+
   test('shows snippet copy interaction and copied feedback', async ({ mount }) => {
     const component = await mount(TrMarkdownStory, {
       props: {
@@ -230,7 +342,7 @@ test.describe('TrMarkdown code and HTML preview contracts', () => {
     await expect(previewBlock.locator('iframe.tr-markdown__html-preview-iframe')).toHaveCount(1)
     await expect(previewBlock.locator('iframe.tr-markdown__html-preview-iframe')).toHaveAttribute(
       'sandbox',
-      'allow-scripts allow-forms allow-modals',
+      'allow-scripts',
     )
     await expect(previewButton).toHaveClass(/tr-markdown__html-preview-segment--active/)
 

@@ -2,7 +2,10 @@ import type { TrMarkdownHtmlPreviewConfig } from '../../index.type'
 import {
   DEFAULT_HTML_PREVIEW_HEIGHT,
   DEFAULT_HTML_PREVIEW_SANDBOX,
+  HTML_PREVIEW_CSP,
   HTML_PREVIEW_AUTO_HEIGHT_MESSAGE_TYPE,
+  MAX_HTML_PREVIEW_HEIGHT,
+  MIN_HTML_PREVIEW_HEIGHT,
 } from './const'
 
 export interface ResolvedTrMarkdownHtmlPreviewConfig {
@@ -26,6 +29,34 @@ const escapeScriptString = (value: string) => {
   return JSON.stringify(value).replace(/</g, '\\u003c')
 }
 
+const SAFE_SANDBOX_TOKENS = new Set([
+  'allow-downloads',
+  'allow-orientation-lock',
+  'allow-pointer-lock',
+  'allow-presentation',
+  'allow-scripts',
+])
+
+/**
+ * Keep the public sandbox option useful for non-host capabilities while
+ * preserving the opaque origin and denying navigation, dialogs, popups and
+ * form submission. Unknown tokens are dropped so a future browser token does
+ * not silently widen the preview's authority.
+ */
+export const resolveHtmlPreviewSandbox = (sandbox?: string) => {
+  const tokens = (sandbox || DEFAULT_HTML_PREVIEW_SANDBOX)
+    .split(/\s+/)
+    .filter((token) => SAFE_SANDBOX_TOKENS.has(token))
+
+  return Array.from(new Set(tokens)).join(' ') || DEFAULT_HTML_PREVIEW_SANDBOX
+}
+
+export const normalizeHtmlPreviewHeight = (height?: number) => {
+  if (!Number.isFinite(height)) return DEFAULT_HTML_PREVIEW_HEIGHT
+
+  return Math.min(MAX_HTML_PREVIEW_HEIGHT, Math.max(MIN_HTML_PREVIEW_HEIGHT, Math.round(height as number)))
+}
+
 export const resolveHtmlPreviewConfig = (
   config?: boolean | TrMarkdownHtmlPreviewConfig,
 ): ResolvedTrMarkdownHtmlPreviewConfig => {
@@ -45,12 +76,12 @@ export const resolveHtmlPreviewConfig = (
 
   return {
     copyable: options.copyable,
-    defaultHeight: options.defaultHeight ?? DEFAULT_HTML_PREVIEW_HEIGHT,
+    defaultHeight: normalizeHtmlPreviewHeight(options.defaultHeight),
     defaultMode: options.defaultMode ?? 'preview',
     downloadable: options.downloadable !== false,
     enabled: options.enabled !== false,
     fileName: options.fileName ?? 'preview.html',
-    sandbox: options.sandbox ?? DEFAULT_HTML_PREVIEW_SANDBOX,
+    sandbox: resolveHtmlPreviewSandbox(options.sandbox),
     streamingMode: options.streamingMode ?? 'auto',
   }
 }
@@ -177,7 +208,7 @@ const createBaseStyle = (background?: string) => {
 const wrapScript = (content: string) => `<script>${content}</script>`
 
 const createInjectedHead = (frameId: string, background?: string) => {
-  return `<meta charset="utf-8">${wrapScript(createStorageShim())}<style>${createBaseStyle(background)}</style>${wrapScript(
+  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><meta charset="utf-8">${wrapScript(createStorageShim())}<style>${createBaseStyle(background)}</style>${wrapScript(
     createAutoHeightScript(frameId),
   )}`
 }
