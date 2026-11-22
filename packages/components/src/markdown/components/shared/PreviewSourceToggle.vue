@@ -32,6 +32,7 @@ const selectMode = (mode: 'preview' | 'source') => {
           [`${baseClass}-segment--active`]: activeMode === 'preview',
         },
       ]"
+      :aria-pressed="activeMode === 'preview'"
       @click="selectMode('preview')"
     >
       {{ previewLabel }}
@@ -44,6 +45,7 @@ const selectMode = (mode: 'preview' | 'source') => {
           [`${baseClass}-segment--active`]: activeMode === 'source',
         },
       ]"
+      :aria-pressed="activeMode === 'source'"
       @click="selectMode('source')"
     >
       {{ sourceLabel }}

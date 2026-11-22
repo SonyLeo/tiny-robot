@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { IconArrowLeft, IconArrowRight, IconClose } from '@opentiny/tiny-robot-svgs'
 import type { TrMarkdownImageGalleryItem } from '../../utils/imageGallery'
 import { resolveImageGalleryCaption } from '../../utils/imageGallery'
@@ -26,6 +26,15 @@ const currentImage = computed(() => props.images[currentIndex.value])
 const currentCaption = computed(() => resolveImageGalleryCaption(currentImage.value, props.showCaption))
 const galleryLabel = computed(() => `Image gallery preview (${currentIndex.value + 1} / ${props.images.length})`)
 let previousBodyOverflow = ''
+const galleryRef = ref<HTMLElement>()
+let returnFocusElement: HTMLElement | null = null
+
+const getFocusableElements = () =>
+  Array.from(
+    galleryRef.value?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ) || [],
+  )
 
 const close = () => {
   emit('close')
@@ -48,39 +57,84 @@ const nextImage = () => {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
+  const target = event.target
+  if (!(target instanceof Node) || !galleryRef.value?.contains(target)) {
+    return
+  }
+
   if (event.key === 'Escape' && props.closeOnEscape) {
     event.preventDefault()
     close()
     return
   }
 
+  if (event.key === 'Tab') {
+    const focusableElements = getFocusableElements()
+    const firstFocusableElement = focusableElements[0]
+    const lastFocusableElement = focusableElements[focusableElements.length - 1]
+
+    if (!firstFocusableElement || !lastFocusableElement) {
+      event.preventDefault()
+      return
+    }
+
+    if (event.shiftKey && document.activeElement === firstFocusableElement) {
+      event.preventDefault()
+      lastFocusableElement.focus()
+      return
+    }
+
+    if (!event.shiftKey && document.activeElement === lastFocusableElement) {
+      event.preventDefault()
+      firstFocusableElement.focus()
+      return
+    }
+  }
+
+  const isEditingTarget =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+
   if (event.key === 'ArrowLeft') {
+    if (isEditingTarget) {
+      return
+    }
     event.preventDefault()
     prevImage()
     return
   }
 
   if (event.key === 'ArrowRight') {
+    if (isEditingTarget) {
+      return
+    }
     event.preventDefault()
     nextImage()
   }
 }
 
 onMounted(() => {
+  returnFocusElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
   previousBodyOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
   window.addEventListener('keydown', handleKeydown)
+  void nextTick(() => getFocusableElements()[0]?.focus())
 })
 
 onBeforeUnmount(() => {
   document.body.style.overflow = previousBodyOverflow
   window.removeEventListener('keydown', handleKeydown)
+  returnFocusElement?.focus()
+  returnFocusElement = null
 })
 </script>
 
 <template>
   <Teleport to="body">
     <div
+      ref="galleryRef"
       class="tr-markdown__image-gallery"
       role="dialog"
       aria-modal="true"
@@ -136,6 +190,7 @@ onBeforeUnmount(() => {
             class="tr-markdown__image-gallery-thumbnail"
             :class="{ 'tr-markdown__image-gallery-thumbnail--active': index === currentIndex }"
             :aria-label="`Preview image ${index + 1}`"
+            :aria-current="index === currentIndex ? 'true' : undefined"
             @click="selectImage(index)"
           >
             <img :src="image.src" :alt="image.alt || image.title || `Thumbnail ${index + 1}`" />

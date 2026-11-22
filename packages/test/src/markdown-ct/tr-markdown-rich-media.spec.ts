@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-vue'
 import TrMarkdownStory from './TrMarkdown.story.vue'
+import TrMarkdownGalleryExternalControlStory from './TrMarkdownGalleryExternalControl.story.vue'
 
 const mathInlineContent = 'Inline math keeps Einstein visible as $E = mc^2$ inside normal prose.'
 
@@ -205,6 +206,11 @@ test.describe('TrMarkdown rich media contracts', () => {
     await expect(gallery).toHaveAttribute('data-image-gallery-current-index', '0')
     await expect(gallery.locator('.tr-markdown__image-gallery-caption')).toContainText('Desk setup')
     await expect(gallery.locator('.tr-markdown__image-gallery-thumbnail')).toHaveCount(3)
+    await expect(gallery.locator('.tr-markdown__image-gallery-thumbnail').first()).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await expect(gallery.locator('.tr-markdown__image-gallery-thumbnail').nth(1)).not.toHaveAttribute('aria-current')
 
     await gallery.getByRole('button', { name: 'Next image' }).click()
     await expect(gallery).toHaveAttribute('data-image-gallery-current-index', '1')
@@ -213,8 +219,69 @@ test.describe('TrMarkdown rich media contracts', () => {
     await gallery.locator('.tr-markdown__image-gallery-thumbnail').nth(2).click()
     await expect(gallery).toHaveAttribute('data-image-gallery-current-index', '2')
     await expect(gallery.locator('.tr-markdown__image-gallery-caption')).toContainText('Team board')
+    await expect(gallery.locator('.tr-markdown__image-gallery-thumbnail').nth(2)).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
 
     await page.keyboard.press('Escape')
     await expect(gallery).toHaveCount(0)
+  })
+
+  test('does not let gallery keyboard handling capture an external editor', async ({ mount, page }) => {
+    const component = await mount(TrMarkdownGalleryExternalControlStory, {
+      props: {
+        content: imageGalleryContent,
+        features: {
+          imageGallery: { enabled: true },
+        },
+      },
+    })
+
+    const trigger = component.locator('[data-image-gallery-trigger="true"]').first()
+    await trigger.focus()
+    await trigger.press('Enter')
+
+    const gallery = page.locator('[data-image-gallery="true"]')
+    const closeButton = gallery.getByRole('button', { name: 'Close image gallery' })
+    const thumbnailButtons = gallery.getByRole('button', { name: /^Preview image/ })
+    await expect(closeButton).toBeFocused()
+
+    await closeButton.press('Shift+Tab')
+    await expect(thumbnailButtons.last()).toBeFocused()
+    await thumbnailButtons.last().press('Tab')
+    await expect(closeButton).toBeFocused()
+
+    const editor = component.getByRole('textbox', { name: 'External editor' })
+    await editor.focus()
+    await editor.press('ArrowRight')
+    await expect(gallery).toHaveAttribute('data-image-gallery-current-index', '0')
+    await editor.press('Escape')
+    await expect(gallery).toBeVisible()
+
+    await closeButton.click()
+    await expect(gallery).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
+
+  test('exposes the active preview and source modes to assistive technology', async ({ mount }) => {
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createMermaidFence(mermaidFlowchart),
+        features: {
+          mermaid: { defaultMode: 'preview', enabled: true },
+        },
+      },
+    })
+
+    const mermaid = component.locator('[data-code-type="mermaid"]').first()
+    const previewButton = mermaid.getByRole('button', { name: 'Preview', exact: true })
+    const sourceButton = mermaid.getByRole('button', { name: 'Code', exact: true })
+
+    await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
+    await expect(sourceButton).toHaveAttribute('aria-pressed', 'false')
+    await sourceButton.press('Enter')
+    await expect(previewButton).toHaveAttribute('aria-pressed', 'false')
+    await expect(sourceButton).toHaveAttribute('aria-pressed', 'true')
   })
 })
