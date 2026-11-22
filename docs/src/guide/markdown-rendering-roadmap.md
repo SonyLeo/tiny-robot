@@ -337,17 +337,17 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 
 ### 现状、缺口和执行位置
 
-| 项目         | 已有证据                                                                                              | 下一轮必须完成                                                                                                      |
-| ------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 单元测试     | R1a/R1b 已建立组件包 Vitest 入口并覆盖 fence/patch/grapheme/scheduler 和 parser adapter 映射          | 后续补异步 parser/highlight guard 的适宜 unit 边界及 URL 策略审查；整体 Markdown 覆盖率继续按显式 source scope 增长 |
-| 源码组件测试 | 原功能分支历史记录为 Chromium 47 passed、1 个可选 benchmark skipped                                   | 审查实际覆盖，新增缺口；最终合并候选重跑，不能沿用旧计数充作通过                                                    |
-| 跨浏览器     | WebKit 键盘专项通过；最新全量 source CT 为 71 passed、3 failed、1 skipped；Shiki diff 已 focused 修复 | 将 Shiki 修复纳入全量复验；缺少的两张 WebKit 像素基线须经视觉评审；完成支持浏览器矩阵                               |
-| 视觉         | 默认排版已修改，有固定截图和匿名 A/B 材料                                                             | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件                                                        |
-| demo         | 独立 Vite 项目已存在且使用源码 alias                                                                  | 集成 worktree 的首页增强验收仍有数学懒加载失败待收口；验证端口与页面身份，再只迁移 demo 专属差异                    |
-| 构建消费     | 原功能分支已做组件/docs 构建和两个 Vue 版本的本地打包消费                                             | 复验最终合并包、严格 peer、exports/CSS、懒加载和异常路径；Vue 下限存在 VueUse peer 警告                             |
-| develop      | 有独立合并演练；历史演练解过 13 个冲突并跑过多项验证                                                  | 重新确认上游目标；复核候选 diff 和 Kit CT 类型错误，完成正式集成及最终回归                                          |
-| CI           | 当前 `pr-ci-e2e-test.yml` 调用 `pnpm test`，安装 Chromium；没有显式运行 Markdown CT 或 demo 测试      | 增加明确的 unit、CT、demo 和 release consumer jobs，核查实际触发和必选状态                                          |
-| 性能/安全    | 有 parser 微基准、chunk 试验和部分安全 CT                                                             | 补端到端性能预算、资源上限、iframe 外联/消息边界和失败注入                                                          |
+| 项目         | 已有证据                                                                                                                  | 下一轮必须完成                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 单元测试     | R1a/R1b 已建立组件包 Vitest 入口并覆盖 fence/patch/grapheme/scheduler 和 parser adapter 映射                              | 后续补异步 parser/highlight guard 的适宜 unit 边界及 URL 策略审查；整体 Markdown 覆盖率继续按显式 source scope 增长 |
+| 源码组件测试 | 原功能分支历史记录为 Chromium 47 passed、1 个可选 benchmark skipped                                                       | 审查实际覆盖，新增缺口；最终合并候选重跑，不能沿用旧计数充作通过                                                    |
+| 跨浏览器     | WebKit 键盘专项通过；修复后全量 72 passed、2 failed（仅缺截图基线）、2 skipped；忽略截图的 WebKit CT 69 passed、1 skipped | 两张 WebKit 像素基线须经视觉评审；完成支持浏览器矩阵                                                                |
+| 视觉         | 默认排版已修改，有固定截图和匿名 A/B 材料                                                                                 | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件                                                        |
+| demo         | 独立 Vite 项目已存在且使用源码 alias                                                                                      | 集成 worktree 的首页增强验收仍有数学懒加载失败待收口；验证端口与页面身份，再只迁移 demo 专属差异                    |
+| 构建消费     | 原功能分支已做组件/docs 构建和两个 Vue 版本的本地打包消费                                                                 | 复验最终合并包、严格 peer、exports/CSS、懒加载和异常路径；Vue 下限存在 VueUse peer 警告                             |
+| develop      | 有独立合并演练；历史演练解过 13 个冲突并跑过多项验证                                                                      | 重新确认上游目标；复核候选 diff 和 Kit CT 类型错误，完成正式集成及最终回归                                          |
+| CI           | 当前 `pr-ci-e2e-test.yml` 调用 `pnpm test`，安装 Chromium；没有显式运行 Markdown CT 或 demo 测试                          | 增加明确的 unit、CT、demo 和 release consumer jobs，核查实际触发和必选状态                                          |
+| 性能/安全    | 有 parser 微基准、chunk 试验和部分安全 CT                                                                                 | 补端到端性能预算、资源上限、iframe 外联/消息边界和失败注入                                                          |
 
 实施目录固定为 `/Users/song/Work/tiny-robot-markdown-comp`，分支 `feat/markdown-comp`；不为单测、demo 或评审再开同任务 worktree。`/Users/song/Work/tiny-robot-markdown-integration` 是已有 develop 演练，包含大量合并暂存内容及单独的未暂存 demo 修改。禁止整份复制暂存区、直接覆盖同名文件或对该目录执行无差别暂存/清理。需要复用其结果时，先记录源/目标 commit、staged/unstaged/untracked 清单，按目标文件当前版本逐项应用差异，验证后再决定是否清理源改动。
 
@@ -666,17 +666,17 @@ git diff --check
 
 ### 下一轮执行状态与证据模板
 
-| 阶段 | 状态     | 下一步                                                                                                                                                                           |
-| ---- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                                            |
-| R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案                 |
-| R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                                |
-| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过                              |
-| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                                            |
-| R5   | 进行中   | Node parser microbenchmark 和 Chromium/WebKit opt-in 浏览器基线已记录；流式 final marker 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                                   |
-| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                                     |
-| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；tarball consumer 已通过；Shiki 修复后 WebKit 72 passed/2 失败（仅缺基线）/2 skipped；基线人工审核、云 runner 和最终集成候选仍待验证 |
-| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                               |
+| 阶段 | 状态     | 下一步                                                                                                                                                                                                   |
+| ---- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                                                                    |
+| R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案                                         |
+| R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                                                        |
+| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过                                                      |
+| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                                                                    |
+| R5   | 进行中   | Node parser microbenchmark 和 Chromium/WebKit opt-in 浏览器基线已记录；流式 final marker 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                                                           |
+| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                                                             |
+| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；tarball consumer 已通过但未纳入 workflow；Shiki/KaTeX 候选 Chromium 74 passed/2 skipped、WebKit 72 passed/2 缺基线失败/2 skipped；云 runner及集成候选待验证 |
+| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                                                       |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
 
@@ -739,7 +739,7 @@ git diff --check
 
 ### R3e 记录（2026-11-23）：第一方 KaTeX 公告修复
 
-- 将直接 KaTeX 从 `0.17.0` 精确升级至 `0.18.2`，未设置 pnpm override，也未改变 Mermaid `11.16.1`。依赖树现为直接 `katex@0.18.2` 与 Mermaid 下 `katex@0.16.47`；Mermaid 发布 bundle 还内嵌 KaTeX 0.16.45，故本阶段仅修复第一方 `renderKatex.ts` 动态 import 的路径，不能宣称旧 KaTeX 从最终图表包完全移除。
+- 将直接 KaTeX 从 `0.17.0` 精确升级至 `0.18.2`，未设置 pnpm override，也未改变 Mermaid `11.16.1`。依赖树现为直接 `katex@0.18.2` 与 Mermaid 下 `katex@0.16.47`；Mermaid 发布 bundle 还内嵌 KaTeX 0.16.45，故本阶段仅修复第一方 `renderKatex.ts` 动态 import 的路径，不能宣称旧 KaTeX 从最终图表包完全移除。生产构建输出两份约 258 KB（各约 77.6 KB gzip）的 KaTeX chunks，仅用于能力首次加载；本地消费者报告仍显示 Mermaid core/cytoscape 分块较大，需由 P04 单独记录与决策。
 - 公告 GHSA-238p-pmpm-9mq7 覆盖 `>=0.11.0 <0.18.2`，前提为已有原型污染/renderer options 原型被控制。隔离 Node 子进程探针覆盖 `trust/maxExpand/maxSize/default/processor` 污染，不污染测试 runner。回归保留合法 inline/block 公式、非法公式源码 fallback，并验证 `trust:false` 的 `\href` 仍不会生成 anchor 或 href 属性。
 - 验收：Chromium/WebKit rich-media 各 6 passed，组件 type-check、组件及依赖 production build、Vue 3.5.46 tarball consumer 通过；`pnpm audit --prod --json` 当前 workspace 总体仍有其他依赖公告，但不再列出 KaTeX、Mermaid 或 GHSA-238p-pmpm-9mq7。npm registry 元数据确认 KaTeX 0.18.2 为 MIT。截图基线不适用本依赖阶段。
 - Mermaid 传递及内嵌 KaTeX 风险仍未关闭。没有对其设置 override（override 无法替换 bundle 内实现）；需要另行评估 Mermaid 12 major 与 Node >=22.12 的支持要求、兼容性及安全价值，或限制图表能力。R3/G2 继续进行中。
@@ -773,8 +773,12 @@ git diff --check
 - CI 使用 Node 20、pnpm 9.15.0 和显式 pnpm store cache；仓库未跟踪 `pnpm-lock.yaml`，因此仍使用 `--no-frozen-lockfile`，依赖可复现性限制通过 notice 记录，未在本阶段修改全仓依赖策略。触发路径覆盖 components、svgs、kit、test 和 markdown-demo，避免主题、图标及 workspace 依赖变化漏跑。
 - 本地静态验收：YAML 解析、5 job 唯一性、Prettier 和 `git diff --check` 通过；Markdown CT discovery 为 75 tests/14 files，demo discovery 为 2 tests/1 file。unit/core coverage、类型检查、`build:svgs`、components build、demo build 及 demo E2E 2 passed；完整 CI cloud runner 尚未执行，dist consumer 和完整 WebKit job 仍待主 Agent 串行验收。
 - 主 Agent 对来源码候选完整 Chromium source CT 曾复跑 75 项，其中 74 passed、1 项 opt-in parser benchmark skipped。gallery Escape 修复后的 WebKit 全量复跑：75 项中 71 passed、3 failed、1 skipped；1 项 Shiki `[!code ++/--]` diff transformer 断言失败，另 2 项因仓库没有对应 WebKit screenshot baseline 而失败。Shiki 失败经浏览器内输出证实是 transformer 产物未消费 marker（非异步等待问题），已增加仅处理残留 marker 的 HAST fallback，并扩展断言同时覆盖 add/remove 与 marker 清理；focused Chromium/WebKit 各 1 passed。三个 WebKit 实际图只作诊断，已移出仓库至 `/tmp/markdown-r7-webkit-baseline-actuals/`，未加入未审阅基线。修复后的完整 WebKit lane 尚未重跑；截图候选需人工视觉审核，因此 R7 未通过。
+- Shiki 修复后、KaTeX 更新后的完整 Chromium source CT：76 项，74 passed、2 个 opt-in benchmark skipped，无失败。完整 WebKit source CT：76 项，72 passed、2 项 screenshot baseline 缺失导致失败、2 个 opt-in benchmark skipped；其中不含 screenshot baseline 的非视觉 WebKit CT 为 70 项，69 passed、1 skipped，无失败。最新浏览器图已从仓库临时快照目录移至 `/tmp/markdown-r7-webkit-baseline-actuals/`；三张图已人工目视检查，结构合理、中文显示正常、窄屏布局可用，但正式基线仍须由维护者确认字体/OS 规范后建立。当前不把缺图失败改成 skip，也未提交基线图。
 - 主 Agent 独立执行 `pnpm build:components` 与 `node scripts/test-package-consumer.mjs` 均通过。tarball consumer 使用 Vue 3.5.46，验证 workspace SVG 版本重写、dark theme、有序列表编号、图片 gallery 与 TypeScript/Python/Shiki 按需 chunk。该证据覆盖本机打包产物，不代表 develop 合并候选；仓库实际没有 `pnpm test:package-install` 根脚本，该命令仅属 develop/演练侧计划入口。
 - demo 项目的 Playwright E2E 实际命令在 CI 草案中经 `pnpm -F ... test -- ...` 转发，报告了 2 passed；workflow 已将 `PLAYWRIGHT_HTML_REPORT` 定到实际 artifact 路径。云 runner 仍需首次验证，特别是 Node 20 与 macOS source CT 版本/字体截图环境差异。
+- 主 Agent 独立重跑 standalone demo `type-check`、production build 与隔离端口 E2E，分别通过，E2E 2 passed。build 显示 demo 手工 vendor chunks 中 Mermaid 约 3157 KB、Shiki 1272 KB、KaTeX 518 KB（gzip Mermaid 859.76 KB、Shiki 176.46 KB、KaTeX 155.46 KB）；这是 demo 配置下高级能力 chunk 的成本，不等同于库初始包，但应纳入 P04 真实消费者资源图评审。
+- 主 Agent 独立复跑 Markdown unit coverage（108 passed）与核心 coverage gate：整体 unit scope 97.77% statements/lines、93.65% branches、100% funcs；核心逐文件 scope 均达到 95/90 门槛。source CT 为 Chromium 74 passed/2 opt-in skipped；WebKit 非截图 CT 69 passed/1 skipped，完整套件剩余两项失败仅为仓库尚无 WebKit baseline 文件。
+- 当前 `markdown-quality.yml` 尚未运行 GitHub 云 runner，也未接入 `scripts/test-package-consumer.mjs`，尽管本机 Vue 3.5.46 tarball consumer 已通过。R7 的本地候选证据不能替代同 SHA 云 job；consumer 应加入 workflow 或明确作为发布前强制手工门禁并保留日志/artifact。
 
 ### SEC08 依赖审查初始记录（2026-11-23，未结案）
 
