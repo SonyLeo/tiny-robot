@@ -672,8 +672,8 @@ git diff --check
 | R1   | 部分完成 | R1a–R1e 覆盖核心算法、state/tail、parser 映射及纯工具；58 项 unit 通过，整体 97.84/94.97/98.8%；parser adapter 达 95/90 门槛；URL policy 与 Vue wrapper 缺口待续 |
 | R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                |
 | R3   | 进行中   | R3a HTML Preview sandbox/CSP、外联阻断与高度边界已验证；SEC01/02 其他宿主 URL/XSS 路径和依赖审查仍待做                                                           |
-| R4   | 待执行   | demo 收口与有选择迁移；节点设计、UI、无障碍和三人评审                                                                                                            |
-| R5   | 待执行   | 基线、预算、端到端量测和必要优化                                                                                                                                 |
+| R4   | 进行中   | R4a 自动交互/可访问性审查与修复中；视觉 token 表、真实 Bubble 校准及三人盲评尚待                                                                                 |
+| R5   | 进行中   | 已建立 Chromium parser microbenchmark 初始基线；端到端预算、浏览器渲染/资源量测和优化仍待                                                                        |
 | R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                     |
 | R7   | 待执行   | CI 补齐、同候选构建/打包消费验收                                                                                                                                 |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                               |
@@ -707,6 +707,7 @@ git diff --check
 - R1e adapter 补充公共 parser 输入语义后，主 Agent 独立全量复跑为 97.05% statements/lines、90.74% branches、100% functions；adapter 达到阶段 95/90 门槛。整体 unit scope 为 97.84/94.97/98.8%，核心 stream scope 为 98.28/96/100。少量未覆盖 token 防御分支无法由正常 Markdown 输入生成，保留为合理不可达项，不构造私有 token 假测。新增 Vue runtime wrapper 的逐文件覆盖仍需 R2/R7 评估其 CT 证据是否充分。
 - R0 demo Playwright runner 固定到 1.62.0，与 CT runner/adapter 版本一致；显式选 Chromium，保留本地 channel 覆盖。demo 2 项测试、type-check、build 通过。Playwright 浏览器 revision 随 runner 固定；仓库依赖可复现策略仍未解决，因此 R0 不结案。
 - R2b 的 highlight failure CT 验证 current reject 后精确源码可读、错误旧 HTML 不残留、后续成功恢复、stale reject 不影响新结果及卸载不泄漏；主 Agent 独立复跑 phase1 CT 6 passed，test vue-tsc 通过。
+- R5 初始微基准（2026-11-23）：`TINY_ROBOT_MARKDOWN_BENCH=1 pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase2.spec.ts -g 'opt-in parser benchmark report'` 通过。Playwright Chromium、macOS Darwin、Node v22.23.4；每档 2 次 warmup + 7 次计时；markdownItAdapter.parse median：1K **0.296ms**、10K **0.534ms**、20K **0.687ms**。原始样本暂存 `/tmp/markdown-r5-parser-baseline.log`；该数字仅为 parser 微基准，不含 Vue/DOM 更新、浏览器帧、流式调度、懒加载或生产 bundle，不构成性能 SLO。正式性能预算仍须在同一 reference machine 记录端到端 p50/p95、初次文本可见和请求图后由维护者冻结。
 - 发现并登记：preview `defaultHeight` 曾将负数/NaN 透传，srcdoc 字符串测试也不能证明 iframe 网络隔离；这些缺口由 R3a 收口。
 
 ### R3a 记录（2026-11-23）：HTML Preview 默认隔离与资源边界
