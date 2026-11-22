@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-vue'
+import type { Page } from '@playwright/test'
 import {
   resolveMarkdownStreamState,
   resolveStreamingConfig,
@@ -10,6 +11,32 @@ import MarkdownHighlightRaceStory from './MarkdownHighlightRace.story.vue'
 import TrMarkdownStory from './TrMarkdown.story.vue'
 
 const streaming = resolveStreamingConfig({ enabled: true, active: true, showTail: true, smoothingChars: 8 })
+
+const installFailureListeners = async (page: Page) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  await page.evaluate(() => {
+    window.addEventListener('unhandledrejection', (event) => {
+      const rejections = ((
+        window as Window & { __markdownUnhandledRejections?: string[] }
+      ).__markdownUnhandledRejections ||= [])
+      rejections.push(event.reason instanceof Error ? event.reason.message : String(event.reason))
+    })
+  })
+
+  return {
+    assertClean: async () => {
+      expect(pageErrors).toEqual([])
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as Window & { __markdownUnhandledRejections?: string[] }).__markdownUnhandledRejections || [],
+          ),
+        )
+        .toEqual([])
+    },
+  }
+}
 
 test.describe('TrMarkdown phase 1 stream contracts', () => {
   test('scans only valid fence closers across chunk boundaries', () => {
@@ -130,5 +157,82 @@ test.describe('TrMarkdown phase 1 stream contracts', () => {
     await expect.poll(() => pending.length).toBe(7)
     await component.unmount()
     pending[6].resolve('<code>unmounted stale result</code>')
+  })
+
+  test('falls back to exact source after a current rejection, recovers, and does not leak on unmount', async ({
+    mount,
+    page,
+  }) => {
+    const listeners = await installFailureListeners(page)
+    const pending: Array<{
+      code: string
+      resolve: (result: string) => void
+      reject: (reason?: unknown) => void
+    }> = []
+    const highlightCode = (code: string) =>
+      new Promise<string>((resolve, reject) => {
+        pending.push({ code, resolve, reject })
+      })
+    const component = await mount(MarkdownHighlightRaceStory, {
+      props: { code: 'initial source', highlightCode },
+    })
+
+    await expect.poll(() => pending.length).toBe(1)
+    pending[0].resolve('<code>initial highlighted</code>')
+    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('initial highlighted')
+
+    const rejectedSource = '<current & source>'
+    await component.update({ props: { code: rejectedSource, highlightCode } })
+    await expect.poll(() => pending.length).toBe(2)
+    await expect(component.locator('[data-testid="highlight-result"]')).toHaveCount(0)
+    await expect(component.locator('[data-testid="plain-source"] code')).toHaveText(rejectedSource)
+    pending[1].reject(new Error('current highlight rejection'))
+
+    await expect(component.locator('[data-testid="highlight-result"]')).toHaveCount(0)
+    await expect(component.locator('[data-testid="plain-source"] code')).toHaveText(rejectedSource)
+    await listeners.assertClean()
+
+    await component.update({ props: { code: 'recovered source', highlightCode } })
+    await expect.poll(() => pending.length).toBe(3)
+    pending[2].resolve('<code>recovered highlighted</code>')
+    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('recovered highlighted')
+    await expect(component.locator('[data-testid="plain-source"]')).toHaveCount(0)
+    await listeners.assertClean()
+
+    await component.update({ props: { code: 'unmounted source', highlightCode } })
+    await expect.poll(() => pending.length).toBe(4)
+    await component.unmount()
+    pending[3].reject(new Error('unmounted highlight rejection'))
+    await listeners.assertClean()
+  })
+
+  test('keeps the latest highlight after an older request rejects', async ({ mount, page }) => {
+    const listeners = await installFailureListeners(page)
+    const pending: Array<{
+      code: string
+      resolve: (result: string) => void
+      reject: (reason?: unknown) => void
+    }> = []
+    const highlightCode = (code: string) =>
+      new Promise<string>((resolve, reject) => {
+        pending.push({ code, resolve, reject })
+      })
+    const component = await mount(MarkdownHighlightRaceStory, {
+      props: { code: 'old source', highlightCode },
+    })
+
+    await expect.poll(() => pending.length).toBe(1)
+    pending[0].resolve('<code>old highlighted</code>')
+    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('old highlighted')
+
+    await component.update({ props: { code: 'new source', highlightCode } })
+    await expect.poll(() => pending.length).toBe(2)
+    pending[1].resolve('<code>new highlighted</code>')
+    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('new highlighted')
+
+    pending[0].reject(new Error('stale highlight rejection'))
+    await expect(component.locator('[data-testid="highlight-result"]')).toContainText('new highlighted')
+    await expect(component.locator('[data-testid="highlight-result"]')).not.toContainText('old highlighted')
+    await listeners.assertClean()
   })
 })
