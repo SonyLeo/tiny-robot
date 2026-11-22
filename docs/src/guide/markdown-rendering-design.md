@@ -163,7 +163,7 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 
 - raw HTML 的宿主 DOM 净化与 fenced HTML 的 iframe 预览是不同安全模型，分别验收。预览即使允许脚本，也不得访问宿主 DOM、宿主存储或驱动顶层导航。
 - 当前默认 sandbox 为 `allow-scripts`，保留 inline script 运行所需能力，同时保持 opaque origin；forms、modals、popups、same-origin 与 top navigation 均不授予。`sandbox` 配置仍可传入，但组件只保留 `allow-scripts` 及明确列入安全白名单的非宿主 token（当前为 downloads、orientation-lock、pointer-lock、presentation），未知或危险 token 会被过滤，不能借配置恢复宿主权限。
-- sandbox 不等于网络隔离。HTML preview 的 `srcdoc` 在攻击者内容之前注入 CSP：`default-src 'none'`，仅允许同文档 inline `script`/`style`；图片、媒体、字体、外部脚本/样式、`fetch`/XHR/WebSocket、frame、worker、manifest、object 与 form action 均禁止。meta CSP 不承担 `frame-ancestors` 等仅响应头有效的指令；opaque iframe 隔离、CSP 与真实请求拦截 CT 共同构成默认外联边界。默认权限、CSP、启动方式或 sandbox 覆盖规则的调整属于需同步文档的行为变更。
+- sandbox 不等于完整网络隔离。HTML preview 的 `srcdoc` 在规范化 shell 的 head 首位注入 CSP：`default-src 'none'`，仅允许同文档 inline `script`/`style`；图片、媒体、字体、外部脚本/样式、`fetch`/XHR/WebSocket、frame、worker、manifest、object 与 form action 均禁止。meta CSP 不承担 `frame-ancestors` 等仅响应头有效的指令；iframe 自身的 `location`、meta refresh 和导航链接仍可能发起导航请求，这是当前 srcdoc 架构的已知边界，不能将此能力描述为完全不联网。opaque iframe 隔离、CSP 与真实请求拦截 CT 共同构成默认资源请求边界。默认权限、CSP、启动方式或 sandbox 覆盖规则的调整属于需同步文档的行为变更。
 - preview 默认高度会归一化为有限整数 `120..1200px`（120px 保证最小可用预览，1200px 避免配置或消息占满页面）；auto-height 消息也受同一上限约束。消息处理校验发送窗口、实例标识、类型和数值；opaque origin 不可单独作为信任依据。卸载后移除监听，伪造消息不得改变其他实例。
 - 宿主净化、KaTeX trust、Mermaid security level、危险 URL、iframe 隔离和敏感内容外联策略均是发布安全边界。不得因渲染失败放宽安全配置。
 
