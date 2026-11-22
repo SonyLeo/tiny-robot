@@ -78,7 +78,8 @@ describe('resolveHtmlPreviewConfig', () => {
         'allow-scripts allow-forms allow-modals allow-popups allow-same-origin allow-top-navigation allow-downloads',
       ),
     ).toBe('allow-scripts allow-downloads')
-    expect(resolveHtmlPreviewSandbox('allow-forms allow-modals')).toBe(DEFAULT_HTML_PREVIEW_SANDBOX)
+    expect(resolveHtmlPreviewSandbox('allow-forms allow-modals')).toBe('')
+    expect(resolveHtmlPreviewSandbox('')).toBe('')
   })
 })
 
@@ -118,19 +119,28 @@ describe('HTML preview pure helpers', () => {
       content: '<head><title>x</title></head><body>x</body>',
       frameId: 'frame<1',
     })
-    expect(injected).toContain('<head><meta http-equiv="Content-Security-Policy"')
+    expect(injected).toMatch(/^<!doctype html><html><head><meta http-equiv="Content-Security-Policy"/)
     expect(injected).toContain("default-src 'none'")
     expect(injected).toContain("script-src 'unsafe-inline'")
     expect(injected).toContain('frame\\u003c1')
     expect(injected).toContain(HTML_PREVIEW_AUTO_HEIGHT_MESSAGE_TYPE)
     expect(injected).toContain('background: #fff')
+    const malformed = buildStaticSrcDoc({
+      content:
+        '<script src="https://preview-canary.invalid/early.js"></script><!-- <head> --><html><body>late</body></html>',
+      frameId: 'frame-4',
+    })
+    expect(malformed).toMatch(/^<!doctype html><html><head><meta http-equiv="Content-Security-Policy"/)
+    expect(malformed.indexOf('<script src="https://preview-canary.invalid/early.js">')).toBeGreaterThan(
+      malformed.indexOf('<meta http-equiv="Content-Security-Policy"'),
+    )
 
     const htmlWithoutHead = buildStaticSrcDoc({ content: '<html><body>fragment</body></html>', frameId: 'frame-2' })
     expect(htmlWithoutHead).toContain('<html><head><meta http-equiv="Content-Security-Policy"')
     expect(htmlWithoutHead).toContain('<body>fragment</body>')
 
     const fragment = buildStaticSrcDoc({ content: '<p>fragment</p>', frameId: 'frame-3' })
-    expect(fragment).toMatch(/^<!doctype html><html><head>/)
+    expect(fragment).toMatch(/^<!doctype html><html><head><meta http-equiv="Content-Security-Policy"/)
     expect(fragment).toContain('<body><p>fragment</p></body></html>')
   })
 })

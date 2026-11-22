@@ -44,11 +44,11 @@ const SAFE_SANDBOX_TOKENS = new Set([
  * not silently widen the preview's authority.
  */
 export const resolveHtmlPreviewSandbox = (sandbox?: string) => {
-  const tokens = (sandbox || DEFAULT_HTML_PREVIEW_SANDBOX)
-    .split(/\s+/)
-    .filter((token) => SAFE_SANDBOX_TOKENS.has(token))
+  if (sandbox === undefined) return DEFAULT_HTML_PREVIEW_SANDBOX
 
-  return Array.from(new Set(tokens)).join(' ') || DEFAULT_HTML_PREVIEW_SANDBOX
+  const tokens = sandbox.split(/\s+/).filter((token) => SAFE_SANDBOX_TOKENS.has(token))
+
+  return Array.from(new Set(tokens)).join(' ')
 }
 
 export const normalizeHtmlPreviewHeight = (height?: number) => {
@@ -208,7 +208,7 @@ const createBaseStyle = (background?: string) => {
 const wrapScript = (content: string) => `<script>${content}</script>`
 
 const createInjectedHead = (frameId: string, background?: string) => {
-  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><meta charset="utf-8">${wrapScript(createStorageShim())}<style>${createBaseStyle(background)}</style>${wrapScript(
+  return `<meta charset="utf-8">${wrapScript(createStorageShim())}<style>${createBaseStyle(background)}</style>${wrapScript(
     createAutoHeightScript(frameId),
   )}`
 }
@@ -222,16 +222,7 @@ export const buildStaticSrcDoc = ({
   content: string
   frameId: string
 }) => {
-  const source = content
+  const source = content || ''
   const injectedHead = createInjectedHead(frameId, background)
-
-  if (/<head(\s[^>]*)?>/i.test(source)) {
-    return source.replace(/<head(\s[^>]*)?>/i, (matched) => `${matched}${injectedHead}`)
-  }
-
-  if (/<html(\s[^>]*)?>/i.test(source)) {
-    return source.replace(/<html(\s[^>]*)?>/i, (matched) => `${matched}<head>${injectedHead}</head>`)
-  }
-
-  return `<!doctype html><html><head>${injectedHead}</head><body>${source}</body></html>`
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}">${injectedHead}</head><body>${source}</body></html>`
 }

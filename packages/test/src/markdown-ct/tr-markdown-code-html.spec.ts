@@ -72,7 +72,7 @@ const streamingClosedDocument = `${streamingScriptLocked}
 </html>`
 
 test.describe('TrMarkdown code and HTML preview contracts', () => {
-  test('keeps the default preview opaque and blocks all canary network requests', async ({ mount, page }) => {
+  test('keeps the default preview opaque and blocks canary resource requests', async ({ mount, page }) => {
     const canaryRequests: Array<{ resourceType: string; url: string }> = []
     await page.route('**/*', async (route) => {
       const request = route.request()
@@ -126,9 +126,80 @@ test.describe('TrMarkdown code and HTML preview contracts', () => {
     await expect(iframe).toHaveCSS('height', /^(?!120px$)/)
   })
 
-  test('rejects cross-instance height messages while retaining valid auto-height', async ({ mount }) => {
-    const documentWithHeight = (label: string) =>
-      `<!doctype html><html><body><main style="height: 220px">${label}</main></body></html>`
+  test('blocks resources that appear before a fake head in malformed source', async ({ mount, page }) => {
+    const canaryRequests: string[] = []
+    await page.route('**/*', async (route) => {
+      if (route.request().url().includes('/canary/')) {
+        canaryRequests.push(route.request().url())
+        await route.abort()
+        return
+      }
+
+      await route.continue()
+    })
+    const malformedDocument = `<script src="https://preview-canary.invalid/canary/leading.js"></script>
+<img src="https://preview-canary.invalid/canary/leading.png"><!-- <head> --><html><body><main>malformed</main></body></html>`
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createHtmlFence(malformedDocument),
+        features: { htmlPreview: { enabled: true } },
+      },
+    })
+
+    const iframe = component.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect(iframe).toHaveCount(1)
+    await expect.poll(() => canaryRequests).toEqual([])
+  })
+
+  test('keeps an explicit empty sandbox empty and prevents inline script execution', async ({ mount }) => {
+    const scriptDocument = `<!doctype html><html><body><script>document.body.dataset.executed = 'true'</script><main>script boundary</main></body></html>`
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createHtmlFence(scriptDocument),
+        features: { htmlPreview: { enabled: true, sandbox: '' } },
+      },
+    })
+
+    const iframe = component.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect(iframe).toHaveAttribute('sandbox', '')
+    const frame = await iframe.contentFrame()
+    expect(frame).not.toBeNull()
+    await expect(frame!.locator('body')).not.toHaveAttribute('data-executed', 'true')
+  })
+
+  test('exposes the sandbox navigation boundary for meta refresh', async ({ mount, page }) => {
+    const navigationRequests: string[] = []
+    await page.route('**/*', async (route) => {
+      if (route.request().url().includes('/canary/navigation')) {
+        navigationRequests.push(route.request().url())
+        await route.abort()
+        return
+      }
+
+      await route.continue()
+    })
+    const navigationDocument = `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://preview-canary.invalid/canary/navigation"></head><body><main>navigation boundary</main></body></html>`
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createHtmlFence(navigationDocument),
+        features: { htmlPreview: { enabled: true } },
+      },
+    })
+
+    const iframe = component.locator('iframe.tr-markdown__html-preview-iframe')
+    await expect(iframe).toHaveCount(1)
+    await expect.poll(() => navigationRequests.length).toBe(1)
+  })
+
+  test('rejects cross-instance height messages while retaining valid auto-height', async ({ mount, page }) => {
+    const documentWithHeight = (label: string, forgedMessage = '') =>
+      `<!doctype html><html><body><main style="height: 220px">${label}</main>${forgedMessage}</body></html>`
+    await page.evaluate(() => {
+      const messages = ((window as Window & { __htmlPreviewMessages?: unknown[] }).__htmlPreviewMessages ||= [])
+      window.addEventListener('message', (event) => {
+        if (event.data?.type === 'tr-markdown-html-preview:auto-height') messages.push(event.data)
+      })
+    })
     const component = await mount(TrMarkdownStory, {
       props: {
         content: `${createHtmlFence(documentWithHeight('one'))}\n\n${createHtmlFence(documentWithHeight('two'))}`,
@@ -140,15 +211,29 @@ test.describe('TrMarkdown code and HTML preview contracts', () => {
     await expect(iframes).toHaveCount(2)
     await expect(iframes.nth(0)).toHaveCSS('height', /^(?!120px$)/)
     await expect(iframes.nth(1)).toHaveCSS('height', /^(?!120px$)/)
+    const targetHeight = await iframes.nth(1).evaluate((iframe) => getComputedStyle(iframe).height)
     const secondSrcDoc = await iframes.nth(1).getAttribute('srcdoc')
     const secondFrameId = secondSrcDoc?.match(/const frameId = "([^"]+)"/)?.[1]
     expect(secondFrameId).toBeTruthy()
 
-    await iframes.nth(0).evaluate((node, frameId) => {
-      const iframe = node as HTMLIFrameElement
-      iframe.contentWindow?.postMessage({ frameId, height: 9999, type: 'tr-markdown-html-preview:auto-height' }, '*')
+    const firstFrame = await iframes.nth(0).contentFrame()
+    expect(firstFrame).not.toBeNull()
+    await firstFrame!.locator('body').evaluate((_, frameId) => {
+      window.parent.postMessage({ frameId, height: 777, type: 'tr-markdown-html-preview:auto-height' }, '*')
     }, secondFrameId)
-    await expect.poll(() => iframes.nth(1).evaluate((iframe) => getComputedStyle(iframe).height)).not.toBe('9999px')
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (frameId) =>
+            (
+              (window as Window & { __htmlPreviewMessages?: Array<{ frameId?: string; height?: number }> })
+                .__htmlPreviewMessages || []
+            ).some((message) => message.frameId === frameId && message.height === 777),
+          secondFrameId,
+        ),
+      )
+      .toBe(true)
+    await expect.poll(() => iframes.nth(1).evaluate((iframe) => getComputedStyle(iframe).height)).toBe(targetHeight)
   })
 
   test('bounds configured and content-reported preview heights', async ({ mount }) => {

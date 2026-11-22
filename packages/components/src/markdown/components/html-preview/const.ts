@@ -1,6 +1,6 @@
 // Inline preview code is intentional, but the document must remain an opaque,
-// script-only sandbox. Network and navigation policy is enforced separately by
-// the CSP injected into srcdoc.
+// script-only sandbox. Resource requests are restricted by the CSP injected
+// into srcdoc; self-navigation remains a known boundary of this architecture.
 export const DEFAULT_HTML_PREVIEW_SANDBOX = 'allow-scripts'
 
 export const HTML_PREVIEW_CSP = [
