@@ -525,7 +525,7 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 | P05  | 100 次切换/打开关闭/重写/卸载，持续流式运行 10 分钟，多实例           | 监听器、定时器、观察器和队列可清理；支持工具下观察 GC 后内存趋势，排除有界缓存；缓存按条数与实际大小检查，不把 GC 前增长直接认定为泄漏 |
 | P06  | 超限输入与依赖慢/失败                                                 | 不死循环；按策略提示/纯文本回退；资源上限不会静默破坏复制；Promise 超时不误报已终止同步计算                                            |
 
-**预算制定：** 当前仅有简单 parser 微基准和局部 chunk 数据，不能直接给已通过的性能保证。R0/R5 先记录参考机、低性能环境/CPU throttling、网络参数和支持输入，再在优化前冻结预算。建议起始讨论值为：常用 10K 混排文本温态首次正确内容 p95 ≤200ms、稳定流式更新可见延迟 p95 ≤100ms；同口径关键指标和 gzip 超过基线 10% 时触发评审，不能自动视为允许。50K 场景、冷高亮和各高级功能单独定绝对预算。以上均为待量测/待确认的建议，不是当前性能结论，也不能在看到候选数据后随意抬高。
+**预算制定：** 当前已记录简单 Node parser 微基准和局部 chunk 数据，不能直接给出浏览器端到端性能保证。R0/R5 先记录参考机、浏览器、低性能环境/CPU throttling、网络参数和支持输入，再在优化前冻结预算。建议起始讨论值为：常用 10K 混排文本温态首次正确内容 p95 ≤200ms、稳定流式更新可见延迟 p95 ≤100ms；同口径关键指标和 gzip 超过基线 10% 时触发评审，不能自动视为允许。50K 场景、冷高亮和各高级功能单独定绝对预算。以上均为待量测/待确认的建议，不是当前性能结论，也不能在看到候选数据后随意抬高。
 
 预算冻结记录需填：场景/输入规模、设备与浏览器、冷/温/网络、统计方法、绝对上限、允许增量、基线和确认人。没有预算确认时可以完成测量和优化建议，不能标记性能门槛已通过。若 parser 非瓶颈，不引入块缓存；缓存须另外通过跨块引用、脚注和 rewrite 失效用例。
 
@@ -758,6 +758,8 @@ git diff --check
 - CI 使用 Node 20、pnpm 9.15.0 和显式 pnpm store cache；仓库未跟踪 `pnpm-lock.yaml`，因此仍使用 `--no-frozen-lockfile`，依赖可复现性限制通过 notice 记录，未在本阶段修改全仓依赖策略。触发路径覆盖 components、svgs、kit、test 和 markdown-demo，避免主题、图标及 workspace 依赖变化漏跑。
 - 本地静态验收：YAML 解析、5 job 唯一性、Prettier 和 `git diff --check` 通过；Markdown CT discovery 为 75 tests/14 files，demo discovery 为 2 tests/1 file。unit/core coverage、类型检查、`build:svgs`、components build、demo build 及 demo E2E 2 passed；完整 CI cloud runner 尚未执行，dist consumer 和完整 WebKit job 仍待主 Agent 串行验收。
 - 主 Agent 对当前来源码候选完整 Chromium source CT 独立复跑 75 项，其中 74 passed、1 项默认关闭的 opt-in parser benchmark skipped。WebKit 完整复跑 75 项：70 passed、1 项同一 opt-in benchmark skipped、4 failed，其中 Shiki v3 diff 转换断言 1 项、当前仓库没有 WebKit 对应像素快照的 baseline 截图 2 项、gallery Escape 在 WebKit Teleport 缩略图点击后焦点留于 body 的行为 1 项。gallery Escape 已按实际焦点行为修复并 focused Chromium/WebKit 验收；三个新生成 WebKit 截图只用于诊断，未纳入基线。全量 WebKit lane 尚未重跑，因此 R7 未通过。
+- 主 Agent 独立执行 `pnpm build:components` 与 `node scripts/test-package-consumer.mjs` 均通过。tarball consumer 使用 Vue 3.5.46，验证 workspace SVG 版本重写、dark theme、有序列表编号、图片 gallery 与 TypeScript/Python/Shiki 按需 chunk。该证据覆盖本机打包产物，不代表 develop 合并候选；仓库实际没有 `pnpm test:package-install` 根脚本，该命令仅属 develop/演练侧计划入口。
+- demo 项目的 Playwright E2E 实际命令在 CI 草案中经 `pnpm -F ... test -- ...` 转发，报告了 2 passed；workflow 已将 `PLAYWRIGHT_HTML_REPORT` 定到实际 artifact 路径。云 runner 仍需首次验证，特别是 Node 20 与 macOS source CT 版本/字体截图环境差异。
 
 ### SEC08 依赖审查初始记录（2026-11-23，未结案）
 
