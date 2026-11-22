@@ -768,17 +768,17 @@ git diff --check
 
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
-- 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败会阻断并保留报告。
-- source CT 与 demo E2E 明确使用 Vite 源码 alias；组件和 demo build 仅验证构建边界，不冒充 dist/tarball consumer。`scripts/test-package-consumer.mjs` 尚未纳入本 workflow，后续作为独立消费者门禁执行。
+- 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建及 packed consumer、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败和 packed consumer 失败都会阻断并保留报告。
+- source CT 与 demo E2E 明确使用 Vite 源码 alias；组件和 demo build 仅验证构建边界，packed consumer 在组件构建后打包真实 tarball 并脱离 workspace 安装运行。`scripts/test-package-consumer.mjs` 已纳入 `markdown-build`，失败会阻断 job。
 - CI 使用 Node 20、pnpm 9.15.0 和显式 pnpm store cache；仓库未跟踪 `pnpm-lock.yaml`，因此仍使用 `--no-frozen-lockfile`，依赖可复现性限制通过 notice 记录，未在本阶段修改全仓依赖策略。触发路径覆盖 components、svgs、kit、test 和 markdown-demo，避免主题、图标及 workspace 依赖变化漏跑。
-- 本地静态验收：YAML 解析、5 job 唯一性、Prettier 和 `git diff --check` 通过；Markdown CT discovery 为 75 tests/14 files，demo discovery 为 2 tests/1 file。unit/core coverage、类型检查、`build:svgs`、components build、demo build 及 demo E2E 2 passed；完整 CI cloud runner 尚未执行，dist consumer 和完整 WebKit job 仍待主 Agent 串行验收。
+- 本地静态验收：YAML 解析、5 job 唯一性、Prettier 和 `git diff --check` 通过；Markdown CT discovery 为 75 tests/14 files，demo discovery 为 2 tests/1 file。unit/core coverage、类型检查、`build:svgs`、components build、demo build 及 demo E2E 2 passed；packed consumer 已在本机通过，完整 CI cloud runner 尚未执行，完整 WebKit job 仍待主 Agent 串行验收。
 - 主 Agent 对来源码候选完整 Chromium source CT 曾复跑 75 项，其中 74 passed、1 项 opt-in parser benchmark skipped。gallery Escape 修复后的 WebKit 全量复跑：75 项中 71 passed、3 failed、1 skipped；1 项 Shiki `[!code ++/--]` diff transformer 断言失败，另 2 项因仓库没有对应 WebKit screenshot baseline 而失败。Shiki 失败经浏览器内输出证实是 transformer 产物未消费 marker（非异步等待问题），已增加仅处理残留 marker 的 HAST fallback，并扩展断言同时覆盖 add/remove 与 marker 清理；focused Chromium/WebKit 各 1 passed。三个 WebKit 实际图只作诊断，已移出仓库至 `/tmp/markdown-r7-webkit-baseline-actuals/`，未加入未审阅基线。修复后的完整 WebKit lane 尚未重跑；截图候选需人工视觉审核，因此 R7 未通过。
 - Shiki 修复后、KaTeX 更新后的完整 Chromium source CT：76 项，74 passed、2 个 opt-in benchmark skipped，无失败。完整 WebKit source CT：76 项，72 passed、2 项 screenshot baseline 缺失导致失败、2 个 opt-in benchmark skipped；其中不含 screenshot baseline 的非视觉 WebKit CT 为 70 项，69 passed、1 skipped，无失败。最新浏览器图已从仓库临时快照目录移至 `/tmp/markdown-r7-webkit-baseline-actuals/`；三张图已人工目视检查，结构合理、中文显示正常、窄屏布局可用，但正式基线仍须由维护者确认字体/OS 规范后建立。当前不把缺图失败改成 skip，也未提交基线图。
 - 主 Agent 独立执行 `pnpm build:components` 与 `node scripts/test-package-consumer.mjs` 均通过。tarball consumer 使用 Vue 3.5.46，验证 workspace SVG 版本重写、dark theme、有序列表编号、图片 gallery 与 TypeScript/Python/Shiki 按需 chunk。该证据覆盖本机打包产物，不代表 develop 合并候选；仓库实际没有 `pnpm test:package-install` 根脚本，该命令仅属 develop/演练侧计划入口。
 - demo 项目的 Playwright E2E 实际命令在 CI 草案中经 `pnpm -F ... test -- ...` 转发，报告了 2 passed；workflow 已将 `PLAYWRIGHT_HTML_REPORT` 定到实际 artifact 路径。云 runner 仍需首次验证，特别是 Node 20 与 macOS source CT 版本/字体截图环境差异。
 - 主 Agent 独立重跑 standalone demo `type-check`、production build 与隔离端口 E2E，分别通过，E2E 2 passed。build 显示 demo 手工 vendor chunks 中 Mermaid 约 3157 KB、Shiki 1272 KB、KaTeX 518 KB（gzip Mermaid 859.76 KB、Shiki 176.46 KB、KaTeX 155.46 KB）；这是 demo 配置下高级能力 chunk 的成本，不等同于库初始包，但应纳入 P04 真实消费者资源图评审。
 - 主 Agent 独立复跑 Markdown unit coverage（108 passed）与核心 coverage gate：整体 unit scope 97.77% statements/lines、93.65% branches、100% funcs；核心逐文件 scope 均达到 95/90 门槛。source CT 为 Chromium 74 passed/2 opt-in skipped；WebKit 非截图 CT 69 passed/1 skipped，完整套件剩余两项失败仅为仓库尚无 WebKit baseline 文件。
-- 当前 `markdown-quality.yml` 尚未运行 GitHub 云 runner，也未接入 `scripts/test-package-consumer.mjs`，尽管本机 Vue 3.5.46 tarball consumer 已通过。R7 的本地候选证据不能替代同 SHA 云 job；consumer 应加入 workflow 或明确作为发布前强制手工门禁并保留日志/artifact。
+- 当前 `markdown-quality.yml` 尚未运行 GitHub 云 runner；本机 Vue 3.5.46 tarball consumer 已通过，但 R7 的本地候选证据不能替代同 SHA 云 job。现已将 consumer 接入 `markdown-build`，由 Node 20/pnpm 9.15.0 runner 安装 Chromium 后执行；云 runner 首次执行仍需确认 staging 网络、浏览器安装和依赖安装行为。
 
 ### SEC08 依赖审查初始记录（2026-11-23，未结案）
 

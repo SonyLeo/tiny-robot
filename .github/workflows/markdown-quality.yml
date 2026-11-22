@@ -11,6 +11,7 @@ on:
       - 'packages/kit/**'
       - 'packages/test/**'
       - 'packages/markdown-demo/**'
+      - 'scripts/test-package-consumer.mjs'
   workflow_dispatch:
 
 permissions:
@@ -82,9 +83,9 @@ jobs:
         run: pnpm -F @opentiny/tiny-robot-markdown-demo type-check
 
   markdown-build:
-    name: Markdown component and demo builds
+    name: Markdown component build, packed consumer, and demo build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -112,6 +113,10 @@ jobs:
         run: pnpm build:svgs
       - name: Build components package
         run: pnpm -F @opentiny/tiny-robot build
+      - name: Install Chromium and system dependencies for packed consumer
+        run: pnpm -F tiny-robot-test exec playwright install --with-deps chromium
+      - name: Run packed Markdown consumer
+        run: node scripts/test-package-consumer.mjs
       - name: Build standalone Markdown demo
         run: pnpm -F @opentiny/tiny-robot-markdown-demo build
       - name: Explain build boundary
