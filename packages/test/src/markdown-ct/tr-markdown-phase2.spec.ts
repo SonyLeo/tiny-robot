@@ -243,13 +243,13 @@ test.describe('TrMarkdown phase 2 parse invalidation contracts', () => {
     await component.update({ props: { content: 'second' } })
     await expect.poll(() => deferred.requests.length).toBe(2)
 
-    deferred.requests[0].resolve([
-      { type: 'paragraph_open', tag: 'p', children: [{ type: 'text', text: 'stale first' }] },
-    ])
     deferred.requests[1].resolve([
       { type: 'paragraph_open', tag: 'p', children: [{ type: 'text', text: 'current second' }] },
     ])
     await expect(component.locator('.tr-markdown__paragraph')).toContainText('current second')
+    deferred.requests[0].resolve([
+      { type: 'paragraph_open', tag: 'p', children: [{ type: 'text', text: 'stale first' }] },
+    ])
     await expect(component.locator('.tr-markdown__paragraph')).not.toContainText('stale first')
   })
 

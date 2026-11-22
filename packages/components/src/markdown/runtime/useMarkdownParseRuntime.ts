@@ -65,7 +65,22 @@ export const useMarkdownParseRuntime = (
     }
 
     const parseStart = typeof performance === 'undefined' ? Date.now() : performance.now()
-    const parsedResult = await parser.parse(source, parserOptions.value)
+    let parsedResult: TrMarkdownRenderNode[]
+
+    try {
+      parsedResult = await parser.parse(source, parserOptions.value)
+    } catch {
+      if (requestId !== parseRequestId) {
+        return
+      }
+
+      // Keep the current source visible as escaped text when parsing fails. A
+      // failed request is still the current stable input, but it is not a
+      // successful parse and therefore must not increment parse telemetry.
+      parsedNodes.value = [{ type: 'text', text: source }]
+      parsedStableContent.value = source
+      return
+    }
 
     if (requestId !== parseRequestId) {
       return
