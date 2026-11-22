@@ -58,13 +58,19 @@ const nextImage = () => {
 
 const handleKeydown = (event: KeyboardEvent) => {
   const target = event.target
-  if (!(target instanceof Node) || !galleryRef.value?.contains(target)) {
+  if (event.key === 'Escape' && props.closeOnEscape) {
+    const activeElement = document.activeElement
+    const focusIsInsideGallery = activeElement instanceof Node && galleryRef.value?.contains(activeElement)
+    const focusIsDocumentBody = activeElement === document.body
+    if (!focusIsInsideGallery && !focusIsDocumentBody) {
+      return
+    }
+    event.preventDefault()
+    close()
     return
   }
 
-  if (event.key === 'Escape' && props.closeOnEscape) {
-    event.preventDefault()
-    close()
+  if (!(target instanceof Node) || !galleryRef.value?.contains(target)) {
     return
   }
 

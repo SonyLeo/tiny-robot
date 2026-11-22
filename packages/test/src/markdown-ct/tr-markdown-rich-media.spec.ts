@@ -224,6 +224,9 @@ test.describe('TrMarkdown rich media contracts', () => {
       'true',
     )
 
+    // WebKit can leave focus on body after a teleported thumbnail click; Escape
+    // must still close the active gallery while remaining scoped away from
+    // external editor controls (covered below).
     await page.keyboard.press('Escape')
     await expect(gallery).toHaveCount(0)
   })
