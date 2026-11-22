@@ -666,17 +666,17 @@ git diff --check
 
 ### 下一轮执行状态与证据模板
 
-| 阶段 | 状态     | 下一步                                                                                                                                                           |
-| ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                            |
-| R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案 |
-| R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                |
-| R3   | 进行中   | 内建 URL/raw HTML 修复及 Mermaid 11.16.1 有 focused CT；meta refresh/用户导航仍发请求，KaTeX 条件公告与输入资源边界未结案，SEC04/G2 未通过                       |
-| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                            |
-| R5   | 进行中   | 已建立 Node parser microbenchmark 初始基线；端到端预算、浏览器渲染/资源量测和优化仍待                                                                            |
-| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                     |
-| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；本机 tarball consumer 已通过；WebKit 全量含 Shiki 差异及缺失截图基线，云 runner 和最终集成候选仍待验证              |
-| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                               |
+| 阶段 | 状态     | 下一步                                                                                                                                                                 |
+| ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                                  |
+| R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；108 项 unit 通过，整体 97.9/95.06/98.87%；Vue runtime wrapper 的生命周期路径仍由 CT 覆盖，R0 及 R1 整体未结案       |
+| R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                      |
+| R3   | 进行中   | 内建 URL/raw HTML 修复及 Mermaid 11.16.1 有 focused CT；直接 KaTeX 0.17.0 命中条件性公告，Mermaid 内嵌旧 KaTeX；meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过 |
+| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                                  |
+| R5   | 进行中   | Node parser microbenchmark 和 Chromium/WebKit opt-in 浏览器基线已记录；流式 final marker 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                         |
+| R6   | 待执行   | 独立检视、兼容问题及正式集成                                                                                                                                           |
+| R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；本机 tarball consumer 已通过；WebKit 全量 71 通过/3 失败/1 跳过（Shiki 差异、2 缺失基线）；云 runner 和最终集成候选待验证 |
+| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                     |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
 
@@ -708,6 +708,7 @@ git diff --check
 - R0 demo Playwright runner 固定到 1.62.0，与 CT runner/adapter 版本一致；显式选 Chromium，保留本地 channel 覆盖。demo 2 项测试、type-check、build 通过。Playwright 浏览器 revision 随 runner 固定；仓库依赖可复现策略仍未解决，因此 R0 不结案。
 - R2b 的 highlight failure CT 验证 current reject 后精确源码可读、错误旧 HTML 不残留、后续成功恢复、stale reject 不影响新结果及卸载不泄漏；主 Agent 独立复跑 phase1 CT 6 passed，test vue-tsc 通过。
 - R5 初始微基准（2026-11-23）：`TINY_ROBOT_MARKDOWN_BENCH=1 pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase2.spec.ts -g 'opt-in parser benchmark report'` 通过。量测在 Playwright 的 Node worker 内执行，并非浏览器执行上下文；macOS Darwin、Node v22.23.4；每档 2 次 warmup + 7 次计时；markdownItAdapter.parse median：1K **0.296ms**、10K **0.534ms**、20K **0.687ms**。原始样本暂存 `/tmp/markdown-r5-parser-baseline.log`；该数字仅为 parser 微基准，不含 Vue/DOM 更新、浏览器帧、流式调度、懒加载或生产 bundle，不构成性能 SLO。正式性能预算仍须在同一 reference machine 记录端到端 p50/p95、初次文本可见和请求图后由维护者冻结。
+- R5 浏览器诊断（2026-11-23）：新增 `tr-markdown-performance.spec.ts`，默认 skip，仅 `TINY_ROBOT_MARKDOWN_BROWSER_BENCH=1` 执行；每个场景 2 次 warmup + 20 次样本，报告 mount/update API completion、最终 marker 文本出现、DOM 节点数、profiler 和 Long Task API 支持状态（不支持时为 null）。默认 skip、类型检查、Prettier、diff check 与 Chromium/WebKit opt-in 均通过。WebKit p50/p95 final marker：static 10K **18/21ms**、50K **90/94ms**、10K append-finalize **2988/3044ms**、rewrite-finalize **2821/2860ms**；WebKit 不支持 Long Task API，计数为 null。Chromium：static 10K **4.2/6.0ms**、50K **12.7/15.1ms**、append-finalize **207.6/419.8ms**、rewrite-finalize **72.2/441.1ms**；append/rewrite 的 Long Task p50/p95 分别为 **33/56 次**、**76/82 次**。环境为本机 Playwright 浏览器，非稳定发布 runner；streaming case 测组件 props update 后实际 marker 文本出现并经历 finalize，不是首绘、完整帧或任意 token 到达延迟；场景中包含 animated reveal。该诊断不是生产 SLO、低端设备保证或 CI 阈值。流式结果明显慢于静态，下一步需在稳定环境和与真实业务一致的生成速率/预设下复测并用 trace 定位，不可用静态解析中位数推断交互体验。
 - 发现并登记：preview `defaultHeight` 曾将负数/NaN 透传，srcdoc 字符串测试也不能证明 iframe 网络隔离；这些缺口由 R3a 收口。
 
 ### R3a 记录（2026-11-23）：HTML Preview 默认隔离与资源边界
@@ -776,6 +777,7 @@ git diff --check
 - 与 Markdown 直接相关的 Mermaid 11.15.0 曾命中 [配置原型污染](https://github.com/advisories/GHSA-c4c3-pg64-4m4v)、[CSS 注入](https://github.com/advisories/GHSA-6x64-9x62-f2gx)、[Architecture 原型污染](https://github.com/advisories/GHSA-3rrr-jr9j-h3q3)、[XY Chart 无限循环](https://github.com/advisories/GHSA-2v8p-3f2j-5mp7) 与 [Radar DoS](https://github.com/advisories/GHSA-rhh3-jpg6-66xh)；R3d 精确升级至 11.16.1 后，这五项不再由当前 `pnpm audit --prod --json` 报告。升级仍需结合 SEC08 路径审查和回归评估，不把 `securityLevel: strict` 当作独立不可达证明。
 - KaTeX 直接版本 0.17.0 与 Mermaid 传递版本 0.16.47 命中 [既有原型污染可能绕过 trust](https://github.com/advisories/GHSA-238p-pmpm-9mq7)，审计建议 `>=0.18.2`；该公告有原型污染前提，须结合调用配置分析，不能仅凭 `trust: false` 或 severity=low 关闭。
 - 当前 `vite.config.ts` 将 markdown-it/DOMPurify 及重型运行时 external，高级模块源码使用动态 import；组件 build 已通过。external/lazy 不等于漏洞不可达，最终 tarball 消费与 chunk/资源图仍待验证。SEC08 与 G2 保持未通过；不自动升级 Tiptap/Vite 等其他包来混入本次 Markdown 修复。
+- KaTeX 公告复核：GHSA-238p-pmpm-9mq7（CVE-2026-103923）受影响版本 `>=0.11.0 <0.18.2`，触发前提为已有原型污染或 renderer options 原型被攻击者控制。第一方 `renderKatex.ts` 动态加载直接依赖 `katex@0.17.0`，传入 own `trust:false` 并 catch 渲染异常；此配置是减轻因素，不足以关闭公告，尤其未显式固定 maxExpand/maxSize。可单独评估精确升级直接依赖至 0.18.2，并重验 CSS、公式、错误回退和 tarball；此升级只覆盖第一方动态导入。Mermaid 11.16.1 仍依赖 `katex@0.16.47` 且发布 bundle 内嵌 KaTeX 0.16.45；pnpm override 无法改写其已内嵌 bundle，不能宣称完成整个依赖链修复。若要求清除全部旧代码，需单独评估 Mermaid major 12（Node >=22.12.0）及兼容风险，或限制/移除对应能力。KaTeX 和 Mermaid 两条路径均未关闭前，SEC08/G2 保持未通过。
 
 顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
 
