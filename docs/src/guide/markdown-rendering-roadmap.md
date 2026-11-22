@@ -333,13 +333,13 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 
 ## 生产收敛与发布验收
 
-计划日期：2026-11-23。目标是产生可复核的发布候选，而非补足某个测试数量。本节先作为执行规范；开始实施后，每阶段在下方更新状态和证据。R1 正在执行，尚未验收或提交。
+计划日期：2026-11-23。目标是产生可复核的发布候选，而非补足某个测试数量。本节是持续更新的执行规范。R1a 已验收并提交；R0 与 R1 后续子阶段仍在进行中。
 
 ### 现状、缺口和执行位置
 
 | 项目 | 已有证据 | 下一轮必须完成 |
 |---|---|---|
-| 单元测试 | Playwright phase1 中有 scanner 等纯逻辑断言；Kit 有 Vitest，Markdown 尚无独立 Vitest 入口 | 建立组件包内 Markdown unit 入口，先迁移/复用纯逻辑用例，再补关键分支；浏览器契约继续保留 CT |
+| 单元测试 | R1a/R1b 已建立组件包 Vitest 入口并覆盖 fence/patch/grapheme/scheduler 和 parser adapter 映射 | 后续补异步 parser/highlight guard 的适宜 unit 边界及 URL 策略审查；整体 Markdown 覆盖率继续按显式 source scope 增长 |
 | 源码组件测试 | 原功能分支历史记录为 Chromium 47 passed、1 个可选 benchmark skipped | 审查实际覆盖，新增缺口；最终合并候选重跑，不能沿用旧计数充作通过 |
 | 跨浏览器 | WebKit 键盘专项通过；code/html 专项有 Shiki diff notation 失败 | 定位根因，决定修复或收窄能力；补 WebKit 全套与发布浏览器矩阵 |
 | 视觉 | 默认排版已修改，有固定截图和匿名 A/B 材料 | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件 |
@@ -382,9 +382,29 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 - 主功能 checkout 为 Node `v22.23.4`、pnpm `9.15.0`；feature 根包声明 pnpm 9.15.0，develop 演练根包曾改为 pnpm 10.34.5。当前 CI workflow 使用 Node 20、`pnpm install --no-frozen-lockfile`；仓库忽略 `pnpm-lock.yaml`，依赖快照尚未冻结。
 - Vue peer 下限 `^3.3.11`。历史消费检查记录 Vue 3.3.11 有 `@vueuse/core/shared` peer 范围警告。当前 Playwright CT/runner 锁定 `1.62.0`，markdown-demo 声明 `^1.40.0`，需核对合并后安装解析及版本一致性。
 - 当前已有 Chromium CT 源码 alias 与独立 WebKit opt-in 配置；默认普通 Playwright 配置仅 Chromium。生产 consumer 脚本仅打包验证功能分支当时的发布产物，需按合并后的 pnpm/包改写规则适配。
+- Markdown CT `--list` 和 WebKit CT `--list` 已各发现 48 项/10 个 spec 文件；Page E2E config 的 `testDir: './'` 会发现整个 `packages/test` 下 Playwright 文件，执行 Markdown E2E 应显式指定 `src/markdown/index.spec.ts`，不能把所有 page tests 当成 Markdown 单测。
+- demo 的 package range 是 `@playwright/test ^1.40.0`，当前安装实际解析为 1.65.1；`packages/test` 的 `@playwright/test` 与 CT adapter 为 1.62.0。此前 port 3399 被另一 Vite 服务占用，复用现存服务导致页面误测；demo 项目需要在 R0 修改/执行时用 strict port、独立产物目录及 workspace identity 检查，不能只靠设一个新默认端口。
 - 支持声明初步决定：浏览器支持范围暂冻结为 Chromium 与 WebKit/Safari 行为路径，Firefox 需在发布前明确是否承诺；SSR 未找到组件级承诺，本次暂不扩大承诺，R0 结束前需通过文档/导入行为确认 client-only 或 SSR 兼容边界。
+- 当前源码没有一般 URL protocol allowlist helper；现有 CT 用例使用 `javascript:` 内容验证降级边界。R1b 的 URL 单测前需由主 Agent 评审该策略是否适合抽成纯函数；不为覆盖率数字凭空重复引入一套与 DOMPurify/MarkdownIt 行为冲突的策略。
 - 性能预算未量测确认；R5 的 10K p95 目标及 10% 回归触发值仍是待维护者确认的讨论值，不可作为已生效门槛。
 - 初始账户/依赖和服务配置调查尚未完成全部版本锁定、`--list`、端口身份和语料清点，R0 状态仍为进行中。
+
+**R0 测试责任映射（初稿）：**
+
+| 覆盖面 | 已有入口 | R0/R1 处理边界 |
+|---|---|---|
+| 静态 Markdown 基本语义、变体、组件覆盖、引用、alerts、脚注 | `tr-markdown-static.spec.ts` | 保留浏览器 DOM 契约；parser adapter 增纯单测只验证 token→node 的消费属性 |
+| raw HTML 开关与最终宿主净化 | `tr-markdown-spike.spec.ts`、`tr-markdown-phase0.spec.ts` | 保留浏览器净化执行/最终 DOM 断言；纯 attribute token 归一化可单测 |
+| fence、incomplete tail、stream state | `tr-markdown-phase0.spec.ts`、`tr-markdown-phase1.spec.ts`、`tr-markdown-streaming.spec.ts` | 纯 scanner/state helper 迁入 unit 并扩边界；流视觉和生命周期留在 CT |
+| token patch、grapheme 与队列调度 | phase1 CT、动画 streaming CT | patch/grapheme 已进入 R1a unit；scheduler 算法由 R1b 增 unit；Vue timer/lifecycle 仍由 CT 检测 |
+| parse invalidation、adapter 并发、引用更新 | `tr-markdown-phase2.spec.ts` | 保留可控 Promise 和 parse count CT；增加纯 parser transform 合约，不重复组件装配 |
+| 代码高亮、复制、键盘滚动、HTML preview/source | `tr-markdown-code-html.spec.ts`、`tr-markdown-phase4.spec.ts` | source preservation、异步 stale request 与 iframe DOM 交互继续在浏览器测；纯 token/parser mapping 进 unit |
+| Math、Mermaid、视频、图片画廊 | `tr-markdown-rich-media.spec.ts` | 动态模块失败、SVG/焦点/尺寸依赖真实 DOM，进入 CT/安全测试；算法工具可独立单测 |
+| Bubble、页面 smoke 与演示 | `packages/test/src/markdown/index.spec.ts`；独立 `packages/markdown-demo/tests/markdown-demo.spec.ts` | page E2E 只选 Markdown 文件；CT 与 demo 分别验证源码 alias；dist consumer 单独验证最终 tarball |
+
+**范围决策：** TinyRobot 当前文档只给出 Vue `^3.3.11` peer，没有 SSR 承诺或明确 Firefox 支持声明。生产验收按已明确的 Vue peer 下限/常用版、Chromium 与 Safari/WebKit 两条浏览器路径执行；不对外宣传 SSR 或 Firefox 支持。R6 必须检查 client-side import/use 在 Node 下是否会直接崩溃，并据结果确定是否需要写清 client-only 用法；若真实业务要求 SSR 或 Firefox，则在该能力被承诺前新增对应支持决策和验收矩阵。
+
+**R0 仍未完成：** package manager 全仓目前无 lockfile 且 CI 使用非 frozen 安装，如何让最终 CI 依赖可复现属于跨仓库策略，暂列 R7 决策，不在 Markdown 单测提交里擅自改变。demo Playwright 依赖实际 1.65.1 与 CT 1.62.0 的不一致需在 R0 或 R7 收敛；服务 identity/strict port 需要由 demo 改动阶段落实。完成这些项并记录支持矩阵后，才能将 R0 标记完成。
 
 ### R1：独立单元测试与状态机契约
 
@@ -648,8 +668,8 @@ git diff --check
 
 | 阶段 | 状态 | 下一步 |
 |---|---|---|
-| R0 | 进行中 | 已记录 HEAD、工具基线、Vue peer、已有 worktree 的高风险暂存状态；待完成 API/语料/发现规则/SSR 支持决策 |
-| R1 | 部分完成 | R1a 纯流式逻辑单测已验收；R1b 仍需补 scheduler 状态、parser 映射、URL 策略及 async guard 测试 |
+| R0 | 进行中 | 已记录 HEAD、工具基线、Vue peer、worktree 隔离和 CT 发现；补充了测试责任映射；待依赖策略、demo 测试器一致性和服务身份收敛 |
+| R1 | 部分完成 | R1a helper、R1b scheduler 与 adapter mapping 已验收并分别提交；URL 策略及 async guard 是否适合 unit 化待审查，Vue 生命周期继续由 CT 验收 |
 | R2 | 待执行 | 扩展组件/集成异常与多实例场景 |
 | R3 | 待执行 | 决定预览权限/外联，完成专项安全与资源约束 |
 | R4 | 待执行 | demo 收口与有选择迁移；节点设计、UI、无障碍和三人评审 |
@@ -664,8 +684,17 @@ git diff --check
 - 新增 13 项纯逻辑用例，覆盖 `markdownFenceScanner`（空/非 fence、开放与闭合、CRLF/CR 偏移、marker/闭合规则、info string、helper）、`streamTokenPatch`（append/delete/replace/equal/empty/identical）、token birth remap，以及 grapheme 的 CJK、组合符、肤色/ZWJ emoji 和 `Intl.Segmenter` 不存在时的 unicode-segmenter fallback。
 - 纳入 coverage 的三个高风险纯模块由显式 `include` 选择，不使用目录级排除；语句、分支、函数和行覆盖均为 100%，高于 R1 对核心模块 95%/90% 的门槛。报告输出到 ignored 的 `packages/components/coverage/markdown-unit`。
 - 独立验收：`pnpm -F @opentiny/tiny-robot test:markdown:unit:coverage`（13 passed，四项 coverage 均 100%）；`pnpm -F @opentiny/tiny-robot type-check`（通过）；`pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line src/markdown-ct/tr-markdown-phase1.spec.ts`（4 passed）；`git diff --check`（通过）。
-- 覆盖边界：这是三个显式选取源文件的 unit coverage，不是整个 Markdown 组件或所有新增代码的覆盖率声明；Playwright CT 不计入该百分比。R1b 需扩展 scheduler/reveal 状态、parser token-node 转换、URL 策略与异步 parser/highlight guard 的可控时序测试，并相应纳入 scoped coverage 或给出为何通过浏览器 CT 验收的理由。
+- 覆盖边界：这是显式选取的 stream 核心源文件 unit coverage，不是整个 Markdown 组件或所有新增代码的覆盖率声明；Playwright CT 不计入该百分比。R1b 扩展 scheduler 与 parser token-node 转换；URL 策略及异步 parser/highlight guard 仍需审查更适合 unit、CT 还是现有浏览器测试，不为追逐数字重复策略。
 - 状态：R1a 已由主 Agent 检视并通过；R1 整体继续进行中。R0 仍待完成 API/语料/支持声明与依赖复现策略冻结；本记录不改变其状态。
+
+### R1b 记录（2026-11-23）：scheduler 与 parser adapter 契约
+
+- 扩展 `useStreamTokenScheduler` 的纯函数结果测试，覆盖 idle/deletion、inactive reset、append birth 时间保留、最大前置时间截断、已排程追加、同 revision 的 replace/delete patch、grapheme 对齐、revision 改变与 birth 数量错误后的 reset。测试约束其算法输出，不代替 Vue 动画生命周期 CT。
+- 新增 `markdownItAdapter` 实际 parser 调用测试：有序列表 start、任务项、GFM 表格对齐样式、围栏代码文本/语言/源码位置、嵌套 inline 语义及受支持标签、关闭 HTML 时的字面文本、math/footnote 开关、video 允许属性与 thinking/artifact 节点映射。表格对齐在当前节点映射中以 `style: text-align:*` 表示，测试按实际消费者契约断言；没有把 parser 节点私有形状扩大为公开 API。
+- 覆盖率范围显式拆成两套配置：`test:markdown:core:coverage` 对四个高风险 stream 算法执行 lines/statements/functions 95%、branches 90%；`test:markdown:unit:coverage` 对当前纳入的 stream + parser adapter 源码执行整体逻辑线 80%、分支 75%、函数 90%、语句 80%。后者实际为 statements/lines 89.91%、branches 86.48%、functions 97.22%；adapter 为 82.32%/79.03%/94.11%；stream 为 98.28%/95.91%/100%。没有通过降低核心阈值或宽泛排除 parser 来获得通过。parser 分支仍留有未执行路径，属于后续增量覆盖目标，不宣称 100%。
+- 独立验收：`pnpm -F @opentiny/tiny-robot test:markdown:unit:coverage`（2 个文件、26 passed；范围阈值通过）；`pnpm -F @opentiny/tiny-robot test:markdown:core:coverage`（核心四模块 26 passed，coverage 门槛通过）；`pnpm -F @opentiny/tiny-robot type-check`（通过）；`pnpm -F tiny-robot-test exec vue-tsc --noEmit`（通过）；phase1 + static CT（10 passed）；`git diff --check`（通过）。
+- 独立检视结论：测试对照当前实现和 renderer 消费节点形状；adapter 不做生产代码修改。表格对齐、HTML literal、列表 start 与 task list 同时由已有 CT 或新增 parser contract 保护。URL 防护实际由 MarkdownIt/DOMPurify/浏览器最终 DOM 多层完成，暂不抽出重复 allowlist；异步 parse/highlight 的 mounted/unmounted 与旧 Promise 竞态由现有 CT 具备浏览器生命周期的验证更合适，若之后抽出纯 request guard 再纳入 unit。
+- 状态：R1b 已验收并提交；R1 剩余工作限定为按缺陷审查 URL 多层契约和确认 async request guard 的 unit 边界，不因此阻塞已有明确的浏览器契约。R1 整体及 R0 均未完成。
 
 顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
 

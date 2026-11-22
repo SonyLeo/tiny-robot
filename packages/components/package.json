@@ -47,7 +47,8 @@
     "build": "vue-tsc && vite build",
     "type-check": "vue-tsc --noEmit",
     "test:markdown:unit": "vitest run --config vitest.markdown.config.ts",
-    "test:markdown:unit:coverage": "vitest run --config vitest.markdown.config.ts --coverage"
+    "test:markdown:unit:coverage": "vitest run --config vitest.markdown.config.ts --coverage",
+    "test:markdown:core:coverage": "vitest run --config vitest.markdown-core-coverage.config.ts --coverage"
   },
   "peerDependencies": {
     "dompurify": "^3.3.1",
