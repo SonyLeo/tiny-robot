@@ -68,9 +68,57 @@ test.describe('TrMarkdown phase 4 highlight contracts', () => {
     const copyButton = pythonBlock.locator('.tr-markdown__copy-button')
     await copyButton.click()
     await expect(copyButton).toHaveAttribute('title', 'Copied')
+    const copyStatus = pythonBlock.getByRole('status')
+    await expect(copyStatus).toHaveAttribute('aria-live', 'polite')
+    await expect(copyStatus).toHaveAttribute('aria-atomic', 'true')
+    await expect(copyStatus).toHaveText('Copied')
     await expect
       .poll(() => page.evaluate(() => (window as Window & { __phase4Copied?: string }).__phase4Copied))
       .toBe(pythonSource)
+  })
+
+  test('announces copy failure and recovers when the clipboard becomes available', async ({ mount, page }) => {
+    await page.evaluate(() => {
+      ;(window as Window & { __phase4CopyAllowed?: boolean; __phase4Copied?: string }).__phase4CopyAllowed = false
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (value: string) => {
+            if (!(window as Window & { __phase4CopyAllowed?: boolean }).__phase4CopyAllowed) {
+              throw new Error('clipboard denied')
+            }
+            ;(window as Window & { __phase4Copied?: string }).__phase4Copied = value
+          },
+        },
+      })
+      document.execCommand = () => false
+    })
+
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        content: createFence('text', 'retryable copy content\nsecond line'),
+      },
+    })
+
+    const block = component.locator('.tr-markdown__code-block-wrap').first()
+    await expect(block.locator('.tr-markdown__code-plain, .hljs')).toBeVisible()
+    const copyButton = block.getByRole('button', { name: 'Copy code' })
+    await copyButton.click()
+
+    const copyStatus = block.getByRole('status')
+    await expect(copyStatus).toHaveText('Copy failed. Try again.')
+    await expect(copyButton).toBeEnabled()
+
+    await page.evaluate(() => {
+      ;(window as Window & { __phase4CopyAllowed?: boolean }).__phase4CopyAllowed = true
+    })
+    await copyButton.click()
+
+    await expect(copyButton).toHaveAttribute('title', 'Copied')
+    await expect(copyStatus).toHaveText('Copied')
+    await expect
+      .poll(() => page.evaluate(() => (window as Window & { __phase4Copied?: string }).__phase4Copied))
+      .toBe('retryable copy content\nsecond line')
   })
 
   test('keeps genuinely unsupported languages as exact plain text', async ({ mount }) => {
