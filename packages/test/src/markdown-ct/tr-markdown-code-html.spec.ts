@@ -312,6 +312,8 @@ test.describe('TrMarkdown code and HTML preview contracts', () => {
     await expect(block).toHaveAttribute('data-language', 'ts')
     await block.locator('.shiki').waitFor({ state: 'visible', timeout: 15000 })
     await expect(block.locator('.shiki .line.diff.add')).toHaveCount(1)
+    await expect(block.locator('.shiki .line.diff.remove')).toHaveCount(1)
+    await expect(block.locator('.shiki')).not.toContainText('[!code')
     await expect(block.locator('.tr-markdown__code-language')).toContainText('TypeScript')
     await expect(block.getByRole('button', { name: 'Custom action' })).toBeVisible()
     await expect(block.locator('.markdown-ct__custom-code-action')).toHaveAttribute('data-code-action-language', 'ts')

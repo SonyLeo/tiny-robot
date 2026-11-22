@@ -13,6 +13,19 @@ type ShikiCodeToHtml = (
   },
 ) => Promise<string>
 
+type ShikiHastNode = {
+  type: string
+  value?: string
+  children?: ShikiHastNode[]
+}
+
+type ShikiHastElement = ShikiHastNode & { type: 'element' }
+
+type ShikiTransformerContext = {
+  addClassToHast: (node: ShikiHastElement, className: string) => void
+  pre: ShikiHastElement
+}
+
 export interface HighlightCodeOptions {
   language?: string
   engine?: TrMarkdownCodeHighlightEngine
@@ -48,6 +61,60 @@ const shikiThemeModules = {
 } as const
 
 const supportedShikiLanguages = new Set<string>(Object.keys(shikiLanguageModules))
+
+// Shiki 2.5 can leave notation comments tokenized as ordinary spans in
+// WebKit's JavaScript regex engine. Repair only markers the built-in
+// transformer did not consume, preserving its normal output everywhere else.
+const shikiDiffNotationPattern =
+  /(?:\/\/|<!--|\/\*|#|;{1,2}|%{1,2}|--)\s*\[!code\s*(\+\+|--)(?::\d+)?\](?:\s*(?:-->|\*\/))?/
+
+const getShikiHastText = (node: ShikiHastNode): string => {
+  if (node.type === 'text') return node.value || ''
+  return (node.children || []).map(getShikiHastText).join('')
+}
+
+const removeShikiHastTextRange = (node: ShikiHastNode, start: number, end: number) => {
+  let offset = 0
+
+  const visit = (current: ShikiHastNode) => {
+    if (current.type === 'text') {
+      const value = current.value || ''
+      const textStart = offset
+      const textEnd = textStart + value.length
+      offset = textEnd
+
+      const removeStart = Math.max(start, textStart)
+      const removeEnd = Math.min(end, textEnd)
+      if (removeStart < removeEnd) {
+        const localStart = removeStart - textStart
+        const localEnd = removeEnd - textStart
+        current.value = value.slice(0, localStart) + value.slice(localEnd)
+      }
+      return
+    }
+
+    for (const child of current.children || []) visit(child)
+  }
+
+  visit(node)
+}
+
+const transformerNotationDiffFallback = () => ({
+  name: 'tiny-robot:notation-diff-fallback',
+  code(this: ShikiTransformerContext, code: ShikiHastNode) {
+    for (const line of code.children || []) {
+      if (line.type !== 'element') continue
+
+      const lineText = getShikiHastText(line)
+      const match = shikiDiffNotationPattern.exec(lineText)
+      if (!match || match.index === undefined) continue
+
+      removeShikiHastTextRange(line, match.index, match.index + match[0].length)
+      this.addClassToHast(line as ShikiHastElement, match[1] === '++' ? 'diff add' : 'diff remove')
+      this.addClassToHast(this.pre, 'has-diff')
+    }
+  },
+})
 
 const languageModules = {
   bash: () => import('highlight.js/lib/languages/bash'),
@@ -166,6 +233,7 @@ const highlightWithShiki = async (code: string, options: HighlightCodeOptions) =
   const transformers = options.enableTransformer
     ? await getShikiTransformers().then((module) => [
         module.transformerNotationDiff(transformerOptions),
+        transformerNotationDiffFallback(),
         module.transformerNotationHighlight(transformerOptions),
         module.transformerNotationFocus(transformerOptions),
         module.transformerNotationWordHighlight(transformerOptions),
