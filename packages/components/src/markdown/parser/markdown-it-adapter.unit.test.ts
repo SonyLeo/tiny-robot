@@ -13,6 +13,12 @@ const findNode = (nodes: TrMarkdownRenderNode[], type: string): TrMarkdownRender
   return undefined
 }
 
+const findNodes = (nodes: TrMarkdownRenderNode[], type: string): TrMarkdownRenderNode[] =>
+  nodes.flatMap((node) => [
+    ...(node.type === type ? [node] : []),
+    ...(node.children ? findNodes(node.children, type) : []),
+  ])
+
 describe('markdownItAdapter render-node contracts', () => {
   it('preserves ordered-list starts, task state, and table alignment', async () => {
     const nodes = await parse(
@@ -68,6 +74,108 @@ describe('markdownItAdapter render-node contracts', () => {
       type: 'paragraph_open',
       children: [{ type: 'text', text: '<mark>literal</mark>' }],
     })
+  })
+
+  it('keeps inline HTML attributes and falls back safely for malformed or unmatched tags', async () => {
+    const nodes = await parse(
+      'before <span data-kind="note">inside</span> <input disabled> <ins>under</sup> <span>orphan</div> <br></br> <!-- comment --> after',
+      { html: true },
+    )
+    const htmlNodes = findNodes(nodes, 'html-inline')
+    const html = htmlNodes[0]
+
+    expect(html).toMatchObject({
+      tag: 'span',
+      attrs: { 'data-kind': 'note' },
+      children: [{ type: 'text', text: 'inside' }],
+    })
+    expect(nodes[0]?.children).toEqual(
+      expect.arrayContaining([{ type: 'html-inline', tag: 'input', attrs: { disabled: '' }, children: [] }]),
+    )
+
+    expect(findNode(nodes, 'underline')?.children).toEqual(expect.arrayContaining([{ type: 'text', text: '</sup>' }]))
+    expect(htmlNodes[2]).toMatchObject({
+      type: 'html-inline',
+      tag: 'span',
+      children: expect.arrayContaining([{ type: 'text', text: 'orphan' }]),
+    })
+    expect(findNode(nodes, 'text')?.text).toBe('before ')
+    expect(findNode(nodes, 'html-inline-raw')).toMatchObject({ text: '<!-- comment -->' })
+  })
+
+  it('maps block HTML, thematic breaks, indented code, and complete source positions', async () => {
+    const source = '<div data-kind="block">block</div>\n\n---\n\n    indented\n    code'
+    const nodes = await parse(source, { html: true })
+
+    expect(nodes.find((node) => node.type === 'html-block')).toMatchObject({
+      type: 'html-block',
+      text: '<div data-kind="block">block</div>\n',
+    })
+    expect(nodes.find((node) => node.type === 'hr')).toEqual({ type: 'hr', tag: 'hr' })
+    const code = nodes.find((node) => node.type === 'code-block')
+    expect(code).toMatchObject({ type: 'code-block', tag: 'pre', attrs: { language: '' } })
+    expect(code?.text).toContain('indented')
+    expect(code?.text).toContain('code')
+    expect(code?.position).toEqual({
+      lineStart: 4,
+      lineEnd: 6,
+      charStart: source.indexOf('    indented'),
+      charEnd: source.length,
+    })
+  })
+
+  it('preserves inline links, images, deletion, hardbreaks, and the softbreak after an explicit break', async () => {
+    const nodes = await parse(
+      'a `code` [link](https://example.com "Example") ![alt](image.png "Image") ~~gone~~  \n<br>\nafter',
+      { html: true },
+    )
+    const link = findNode(nodes, 'link')
+    const image = findNode(nodes, 'image')
+
+    expect(findNode(nodes, 'inline-code')).toMatchObject({ tag: 'code', text: 'code' })
+    expect(link).toMatchObject({
+      tag: 'a',
+      attrs: { href: 'https://example.com', title: 'Example' },
+      children: [{ type: 'text', text: 'link' }],
+    })
+    expect(image).toMatchObject({
+      tag: 'img',
+      attrs: { src: 'image.png', title: 'Image', alt: 'alt' },
+    })
+    expect(findNode(nodes, 'delete')).toMatchObject({ children: [{ type: 'text', text: 'gone' }] })
+    const paragraph = nodes.find((node) => node.type === 'paragraph_open')
+    expect(paragraph?.children?.filter((node) => node.type === 'hardbreak')).toHaveLength(2)
+    expect(paragraph?.children?.some((node) => node.type === 'softbreak')).toBe(false)
+  })
+
+  it('supports object feature options and keeps ordinary math fences as code', async () => {
+    const source = 'Inline $x$ and note[^1].\n\n[^1]: Footnote text.\n\n```math\ny = x\n```'
+    const disabled = await parse(source, { math: { enabled: false }, footnotes: { enabled: false } })
+    expect(findNode(disabled, 'math-inline')).toBeUndefined()
+    expect(findNode(disabled, 'footnote-ref')).toBeUndefined()
+    expect(findNode(disabled, 'code-block')).toMatchObject({ attrs: { language: 'math' }, text: 'y = x\n' })
+
+    const enabled = await parse(source, { math: { enabled: true }, footnotes: { enabled: true } })
+    expect(findNode(enabled, 'math-inline')).toMatchObject({ text: 'x' })
+    expect(findNode(enabled, 'math-block')).toMatchObject({ text: 'y = x\n' })
+    expect(findNode(enabled, 'footnote-backref')).toMatchObject({ tag: 'a' })
+  })
+
+  it('adds task checkbox nodes for empty task items and preserves unchecked state', async () => {
+    const nodes = await parse('- [x]\n- [ ] todo')
+    const list = nodes.find((node) => node.type === 'bullet_list_open')
+    const taskItems = list?.children?.filter((node) => node.type === 'list_item_open' && node.attrs?.task) || []
+
+    expect(taskItems).toHaveLength(2)
+    expect(taskItems.map((node) => node.attrs?.checked)).toEqual([true, false])
+    expect(findNode(nodes, 'task-checkbox')).toMatchObject({ tag: 'input', attrs: { checked: true } })
+    expect(findNode(nodes, 'text')?.text).toBe('todo')
+
+    const ordinaryItem = await parse('- ordinary')
+    expect(findNode(ordinaryItem, 'list_item_open')?.attrs).toBeUndefined()
+
+    const nonTextFirstChild = await parse('- **bold** item')
+    expect(findNode(nonTextFirstChild, 'list_item_open')?.attrs).toBeUndefined()
   })
 
   it('enables math and footnotes only through their parser options', async () => {
