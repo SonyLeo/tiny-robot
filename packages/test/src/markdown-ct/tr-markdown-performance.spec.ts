@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-vue'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
 import TrMarkdownStory from './TrMarkdown.story.vue'
 
 type StreamSnapshot = {
@@ -21,19 +21,27 @@ type StreamSnapshot = {
 
 type LongTaskSummary = {
   supported: boolean
+  intervalStartMs: number | null
+  intervalEndMs: number | null
+  entries: Array<{ startTime: number; duration: number }> | null
   count: number | null
   totalMs: number | null
 }
 
 type BrowserMeasurement = {
+  sampleIndex: number
+  warmup: boolean
   scenario: string
   requestedChars: number
   actualChars: number
   domNodeCount: number
   completionMs: number
   finalMarkerMs: number
+  elapsedToFinalizedMs: number | null
+  finalizationWaitMs: number | null
   completionPhase: 'mount' | 'update'
-  longTask: LongTaskSummary
+  longTaskToMarker: LongTaskSummary
+  longTaskThroughFinalization: LongTaskSummary
   stream?: StreamSnapshot
 }
 
@@ -43,9 +51,14 @@ type MeasurementSummary = {
   samples: number
   completionMs: { p50: number; p95: number }
   finalMarkerMs: { p50: number; p95: number }
-  longTaskSupported: boolean
-  longTaskCount: { p50: number | null; p95: number | null }
-  longTaskTotalMs: { p50: number | null; p95: number | null }
+  elapsedToFinalizedMs: { p50: number | null; p95: number | null }
+  finalizationWaitMs: { p50: number | null; p95: number | null }
+  longTaskToMarkerSupported: boolean
+  longTaskToMarkerCount: { p50: number | null; p95: number | null }
+  longTaskToMarkerTotalMs: { p50: number | null; p95: number | null }
+  longTaskThroughFinalizationSupported: boolean
+  longTaskThroughFinalizationCount: { p50: number | null; p95: number | null }
+  longTaskThroughFinalizationTotalMs: { p50: number | null; p95: number | null }
   actualChars: { min: number; max: number }
   domNodeCount: { min: number; max: number }
   stream: StreamSnapshot | undefined
@@ -83,15 +96,15 @@ const readProfiler = async (root: Locator): Promise<StreamSnapshot | undefined> 
 
 type LongTaskState = {
   supported: boolean
-  tasks: Array<{ duration: number }>
+  tasks: Array<{ startTime: number; duration: number }>
   observer?: PerformanceObserver
 }
 
-const installLongTaskObserver = async (page: Page) => {
+const resetLongTasks = async (page: Page) => {
   await page.evaluate(() => {
     const target = window as Window & { __trMarkdownR5LongTaskState?: LongTaskState }
     target.__trMarkdownR5LongTaskState?.observer?.disconnect()
-    const tasks: Array<{ duration: number }> = []
+    const tasks: Array<{ startTime: number; duration: number }> = []
     const supportedEntryTypes =
       typeof PerformanceObserver === 'undefined' ? undefined : PerformanceObserver.supportedEntryTypes
     if (typeof PerformanceObserver === 'undefined' || !supportedEntryTypes?.includes('longtask')) {
@@ -101,9 +114,9 @@ const installLongTaskObserver = async (page: Page) => {
 
     try {
       const observer = new PerformanceObserver((list) => {
-        tasks.push(...list.getEntries().map((entry) => ({ duration: entry.duration })))
+        tasks.push(...list.getEntries().map((entry) => ({ startTime: entry.startTime, duration: entry.duration })))
       })
-      observer.observe({ type: 'longtask', buffered: true })
+      observer.observe({ type: 'longtask', buffered: false })
       target.__trMarkdownR5LongTaskState = { supported: true, tasks, observer }
     } catch {
       target.__trMarkdownR5LongTaskState = { supported: false, tasks }
@@ -111,39 +124,59 @@ const installLongTaskObserver = async (page: Page) => {
   })
 }
 
-const resetLongTasks = async (page: Page) => {
+const closeLongTasks = async (page: Page) => {
   await page.evaluate(() => {
     const target = window as Window & { __trMarkdownR5LongTaskState?: LongTaskState }
     const state = target.__trMarkdownR5LongTaskState
     state?.observer?.disconnect()
-    if (state) {
-      state.tasks.length = 0
-    }
+    if (state) state.tasks.length = 0
   })
-  await installLongTaskObserver(page)
 }
 
-const readAndCloseLongTasks = async (page: Page): Promise<LongTaskSummary> => {
-  return page.evaluate(() => {
-    const target = window as Window & { __trMarkdownR5LongTaskState?: LongTaskState }
-    const state = target.__trMarkdownR5LongTaskState
-    if (!state?.supported) {
-      state?.observer?.disconnect()
-      if (state) state.tasks.length = 0
-      return { supported: false, count: null, totalMs: null }
-    }
+const readLongTasks = async (
+  page: Page,
+  intervalStartMs: number,
+  intervalEndMs: number,
+  close: boolean,
+): Promise<LongTaskSummary> => {
+  return page.evaluate(
+    ({ intervalStartMs, intervalEndMs, close }) => {
+      const target = window as Window & { __trMarkdownR5LongTaskState?: LongTaskState }
+      const state = target.__trMarkdownR5LongTaskState
+      if (!state?.supported) {
+        if (close) state?.observer?.disconnect()
+        if (state) state.tasks.length = 0
+        return {
+          supported: false,
+          intervalStartMs: null,
+          intervalEndMs: null,
+          entries: null,
+          count: null,
+          totalMs: null,
+        }
+      }
 
-    const pending = state.observer?.takeRecords() || []
-    state.tasks.push(...pending.map((entry) => ({ duration: entry.duration })))
-    const summary = {
-      supported: true,
-      count: state.tasks.length,
-      totalMs: state.tasks.reduce((total, task) => total + task.duration, 0),
-    }
-    state.observer?.disconnect()
-    state.tasks.length = 0
-    return summary
-  })
+      const pending = state.observer?.takeRecords() || []
+      state.tasks.push(...pending.map((entry) => ({ startTime: entry.startTime, duration: entry.duration })))
+      const entries = state.tasks.filter(
+        (entry) => entry.startTime < intervalEndMs && entry.startTime + entry.duration >= intervalStartMs,
+      )
+      const summary = {
+        supported: true,
+        intervalStartMs,
+        intervalEndMs,
+        entries,
+        count: entries.length,
+        totalMs: entries.reduce((total, task) => total + task.duration, 0),
+      }
+      if (close) {
+        state.observer?.disconnect()
+        state.tasks.length = 0
+      }
+      return summary
+    },
+    { intervalStartMs, intervalEndMs, close },
+  )
 }
 
 const collectMeasurement = async (
@@ -151,23 +184,43 @@ const collectMeasurement = async (
   root: Locator,
   scenario: string,
   requestedChars: number,
+  sampleIndex: number,
+  warmup: boolean,
   completionMs: number,
   completionPhase: 'mount' | 'update',
   finalMarkerMs: number,
+  elapsedToFinalizedMs: number | null,
+  finalizationWaitMs: number | null,
+  intervalStartMs: number,
+  markerIntervalEndMs: number,
+  finalizationIntervalEndMs: number,
+  longTaskToMarker?: LongTaskSummary,
 ): Promise<BrowserMeasurement> => {
-  const longTask = await readAndCloseLongTasks(page)
+  const markerLongTask = longTaskToMarker || (await readLongTasks(page, intervalStartMs, markerIntervalEndMs, false))
+  const finalizationLongTask = await readLongTasks(page, intervalStartMs, finalizationIntervalEndMs, true)
+  if (markerLongTask.supported && finalizationLongTask.supported) {
+    expect(finalizationLongTask.count).toBeGreaterThanOrEqual(markerLongTask.count || 0)
+    for (const markerEntry of markerLongTask.entries || []) {
+      expect(finalizationLongTask.entries).toContainEqual(markerEntry)
+    }
+  }
   const content = await root.textContent()
   const stream = await readProfiler(root)
 
   return {
+    sampleIndex,
+    warmup,
     scenario,
     requestedChars,
     actualChars: content?.length || 0,
     domNodeCount: await root.locator('*').count(),
     completionMs,
     finalMarkerMs,
+    elapsedToFinalizedMs,
+    finalizationWaitMs,
     completionPhase,
-    longTask,
+    longTaskToMarker: markerLongTask,
+    longTaskThroughFinalization: finalizationLongTask,
     stream,
   }
 }
@@ -203,9 +256,20 @@ const summarize = (
     samples: measurements.length,
     completionMs: summary(measurements.map((measurement) => measurement.completionMs)),
     finalMarkerMs: summary(measurements.map((measurement) => measurement.finalMarkerMs)),
-    longTaskSupported: measurements.every((measurement) => measurement.longTask.supported),
-    longTaskCount: nullableSummary(measurements.map((measurement) => measurement.longTask.count)),
-    longTaskTotalMs: nullableSummary(measurements.map((measurement) => measurement.longTask.totalMs)),
+    elapsedToFinalizedMs: nullableSummary(measurements.map((measurement) => measurement.elapsedToFinalizedMs)),
+    finalizationWaitMs: nullableSummary(measurements.map((measurement) => measurement.finalizationWaitMs)),
+    longTaskToMarkerSupported: measurements.every((measurement) => measurement.longTaskToMarker.supported),
+    longTaskToMarkerCount: nullableSummary(measurements.map((measurement) => measurement.longTaskToMarker.count)),
+    longTaskToMarkerTotalMs: nullableSummary(measurements.map((measurement) => measurement.longTaskToMarker.totalMs)),
+    longTaskThroughFinalizationSupported: measurements.every(
+      (measurement) => measurement.longTaskThroughFinalization.supported,
+    ),
+    longTaskThroughFinalizationCount: nullableSummary(
+      measurements.map((measurement) => measurement.longTaskThroughFinalization.count),
+    ),
+    longTaskThroughFinalizationTotalMs: nullableSummary(
+      measurements.map((measurement) => measurement.longTaskThroughFinalization.totalMs),
+    ),
     actualChars: {
       min: Math.min(...measurements.map((measurement) => measurement.actualChars)),
       max: Math.max(...measurements.map((measurement) => measurement.actualChars)),
@@ -219,12 +283,16 @@ const summarize = (
 }
 
 test.describe('TrMarkdown R5 browser performance baseline', () => {
-  test('reports bounded static and streaming measurements', async ({ mount, page }) => {
+  test.afterEach(async ({ page }) => {
+    await closeLongTasks(page)
+  })
+
+  test('reports bounded static and streaming measurements', async ({ mount, page }, testInfo: TestInfo) => {
     test.skip(!process.env[BENCHMARK_FLAG], `set ${BENCHMARK_FLAG}=1 to run browser measurements`)
     test.setTimeout(300_000)
 
-    await installLongTaskObserver(page)
     const summaries: MeasurementSummary[] = []
+    const rawMeasurements: BrowserMeasurement[] = []
 
     for (const requestedChars of [10_000, 50_000]) {
       const scenario = `static-${requestedChars}`
@@ -246,19 +314,24 @@ test.describe('TrMarkdown R5 browser performance baseline', () => {
         const mountCompletedAt = await page.evaluate(() => performance.now())
         await expect(component).toContainText(markerFor(scenario), { timeout: 30_000 })
         const finalMarkerAt = await page.evaluate(() => performance.now())
-        if (sampleIndex >= WARMUP_SAMPLES) {
-          measurements.push(
-            await collectMeasurement(
-              page,
-              component,
-              scenario,
-              requestedChars,
-              mountCompletedAt - startedAt,
-              'mount',
-              finalMarkerAt - startedAt,
-            ),
-          )
-        }
+        const measurement = await collectMeasurement(
+          page,
+          component,
+          scenario,
+          requestedChars,
+          sampleIndex,
+          sampleIndex < WARMUP_SAMPLES,
+          mountCompletedAt - startedAt,
+          'mount',
+          finalMarkerAt - startedAt,
+          null,
+          null,
+          startedAt,
+          finalMarkerAt,
+          finalMarkerAt,
+        )
+        rawMeasurements.push(measurement)
+        if (sampleIndex >= WARMUP_SAMPLES) measurements.push(measurement)
         await component.unmount()
       }
       summaries.push(summarize(scenario, requestedChars, measurements))
@@ -344,23 +417,34 @@ test.describe('TrMarkdown R5 browser performance baseline', () => {
         await expect
           .poll(async () => (await readProfiler(component))?.finalizeCount ?? 0, { timeout: 30_000 })
           .toBeGreaterThan(0)
-        if (sampleIndex >= WARMUP_SAMPLES) {
-          measurements.push(
-            await collectMeasurement(
-              page,
-              component,
-              streamScenario.name,
-              next.length,
-              updateCompletedAt - startedAt,
-              'update',
-              finalMarkerAt - startedAt,
-            ),
-          )
-        }
+        const finalizedAt = await page.evaluate(() => performance.now())
+        const measurement = await collectMeasurement(
+          page,
+          component,
+          streamScenario.name,
+          next.length,
+          sampleIndex,
+          sampleIndex < WARMUP_SAMPLES,
+          updateCompletedAt - startedAt,
+          'update',
+          finalMarkerAt - startedAt,
+          finalizedAt - startedAt,
+          finalizedAt - finalMarkerAt,
+          startedAt,
+          finalMarkerAt,
+          finalizedAt,
+        )
+        rawMeasurements.push(measurement)
+        if (sampleIndex >= WARMUP_SAMPLES) measurements.push(measurement)
         await component.unmount()
       }
       summaries.push(summarize(streamScenario.name, 10_000, measurements))
     }
+
+    await testInfo.attach('r5-markdown-browser-raw-samples.json', {
+      body: JSON.stringify(rawMeasurements, null, 2),
+      contentType: 'application/json',
+    })
 
     expect(summaries).toHaveLength(4)
     expect(summaries.every((summary) => summary.samples === MEASURED_SAMPLES)).toBe(true)
@@ -386,17 +470,18 @@ test.describe('TrMarkdown R5 browser performance baseline', () => {
         'Playwright Chromium user agent/platform are reported as observed; platform may be MacIntel on a macOS host even when the runner is not Windows.',
       timeOrigin: performance.timeOrigin,
     }))
-    console.log(
-      JSON.stringify(
+    await testInfo.attach('r5-markdown-browser-report.json', {
+      body: JSON.stringify(
         {
           environment,
-          measurement: `performance.now() from browser context; completionMs is mount/update API completion (not first paint); finalMarkerMs is observed marker text; ${WARMUP_SAMPLES} warmups + ${MEASURED_SAMPLES} measured samples per scenario; longtask observer is reported as null when unsupported`,
+          measurement: `performance.now() from browser context; completionMs is mount/update API completion (not first paint); finalMarkerMs is observed marker text; elapsedToFinalizedMs is total time from stream update start through finalized; finalizationWaitMs is the wait from marker to finalization; ${WARMUP_SAMPLES} warmups + ${MEASURED_SAMPLES} measured samples per scenario; longtask intervals are filtered to each sample and reported as null when unsupported`,
           scope: 'opt-in browser trace; no frozen thresholds or CI gate; not a low-end-device or production guarantee',
           summaries,
         },
         null,
         2,
       ),
-    )
+      contentType: 'application/json',
+    })
   })
 })

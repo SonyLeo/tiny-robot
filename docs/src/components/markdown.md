@@ -50,7 +50,7 @@ outline: [1, 3]
 </template>
 ```
 
-默认用 Highlight.js 着色，支持 Python（`python` / `py`）、SQL、YAML（`yaml` / `yml`）等语言。也可选用示例中的 Shiki；两个引擎的支持语言不同，未识别的语言以纯文本显示。系统要求减少动态效果时，生成中的 Markdown 继续更新，但不会逐字播放。
+默认用 Highlight.js 着色，支持 Python（`python` / `py`）、SQL、YAML（`yaml` / `yml`）等语言。也可选用示例中的 Shiki；两个引擎的支持语言不同，未识别的语言以纯文本显示。Shiki 的 `enableTransformer` 默认为 `false`；开启后会按 Shiki 的 notation 规则解释 `[!code ...]`，其中看起来像注释的字符串文本也可能被当作 notation。需要保留源码显示时请关闭 transformer；复制操作始终使用原始源码。系统要求减少动态效果时，生成中的 Markdown 继续更新，但不会逐字播放。
 
 直接安装组件包时，项目需满足组件包声明的 Vue `^3.3.11`、`markdown-it ^14.1.0` 和 `dompurify ^3.3.1` peer 依赖，并在应用入口引入 `@opentiny/tiny-robot/dist/style.css`。普通 Markdown 的原始 HTML 默认关闭；`features.htmlPreview` 单独控制 fenced HTML 的沙箱预览。
 

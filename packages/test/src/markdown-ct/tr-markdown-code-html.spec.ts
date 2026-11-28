@@ -14,6 +14,25 @@ export function greetUser(name: string) {
 }
 \`\`\``
 
+const notationBoundaryContent = `\`\`\`ts
+const highlighted = true // [!code highlight]
+const focused = true // [!code focus]
+const rangedStart = true // [!code ++:2]
+const rangedEnd = true
+const removed = true // [!code --]
+\`\`\``
+
+const literalNotationContent = `\`\`\`ts
+{
+  const literal = '// [!code ++]'
+}
+\`\`\``
+
+const disabledTransformerContent = `\`\`\`ts
+const literal = '// [!code ++]'
+const source = true // [!code --]
+\`\`\``
+
 const htmlPreviewDocument = `<!doctype html>
 <html lang="en">
   <head>
@@ -323,6 +342,75 @@ test.describe('TrMarkdown code and HTML preview contracts', () => {
 
     await expect(expandButton).toHaveAttribute('title', 'Expand code block')
     await expect(block.locator('.tr-markdown__code-full-body')).toHaveClass(/tr-markdown__code-full-body--collapsed/)
+  })
+
+  test('keeps notation semantics and records the explicit opt-in string limitation', async ({ mount, page }) => {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (value: string) => {
+            ;(window as Window & { __r7Copied?: string }).__r7Copied = value
+          },
+        },
+      })
+    })
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        code: {
+          blockMode: 'full',
+          highlight: { enableTransformer: true, engine: 'shiki' },
+        },
+        content: notationBoundaryContent,
+      },
+    })
+
+    const block = component.locator('.tr-markdown__code-block-wrap--full').first()
+    const lines = block.locator('.shiki .line')
+    await expect(block.locator('.shiki')).toBeVisible({ timeout: 15000 })
+    await expect(lines.nth(0)).toHaveClass(/highlighted/)
+    await expect(lines.nth(1)).toHaveClass(/focused/)
+    await expect(lines.nth(2)).toHaveClass(/diff add/)
+    await expect(lines.nth(3)).toHaveClass(/diff add/)
+    await expect(lines.nth(4)).toHaveClass(/diff remove/)
+    await expect(block.locator('.shiki')).not.toContainText('[!code highlight]')
+    await expect(block.locator('.shiki')).not.toContainText('[!code focus]')
+
+    // Shiki's official notation matcher treats comment-like text inside a
+    // string as notation when transformers are explicitly enabled. The
+    // default and disabled-transformer paths below retain source exactly.
+    const literal = await mount(TrMarkdownStory, {
+      props: {
+        code: { blockMode: 'full', highlight: { enableTransformer: true, engine: 'shiki' } },
+        content: literalNotationContent,
+      },
+    })
+    const literalBlock = literal.locator('.tr-markdown__code-block-wrap--full').first()
+    await expect(literalBlock.locator('.shiki')).toBeVisible({ timeout: 15000 })
+    await expect(literalBlock.locator('.shiki .line.diff.add')).toHaveCount(1)
+    await expect(literalBlock.locator('.shiki')).not.toContainText('[!code')
+    await literalBlock.getByRole('button', { name: 'Copy code' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as Window & { __r7Copied?: string }).__r7Copied))
+      .toContain("const literal = '// [!code ++]'")
+  })
+
+  test('keeps exact source when Shiki transformers are disabled', async ({ mount }) => {
+    const component = await mount(TrMarkdownStory, {
+      props: {
+        code: {
+          blockMode: 'full',
+          highlight: { enableTransformer: false, engine: 'shiki' },
+        },
+        content: disabledTransformerContent,
+      },
+    })
+
+    const block = component.locator('.tr-markdown__code-block-wrap--full').first()
+    await expect(block.locator('.shiki')).toBeVisible({ timeout: 15000 })
+    await expect(block.locator('.shiki')).toContainText("const literal = '// [!code ++]'")
+    await expect(block.locator('.shiki')).toContainText('const source = true // [!code --]')
+    await expect(block.locator('.shiki .line.diff')).toHaveCount(0)
   })
 
   test.describe('keyboard scrolling for multiline code blocks', () => {
