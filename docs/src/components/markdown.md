@@ -54,6 +54,18 @@ outline: [1, 3]
 
 直接安装组件包时，项目需满足组件包声明的 Vue `^3.3.11`、`markdown-it ^14.1.0` 和 `dompurify ^3.3.1` peer 依赖，并在应用入口引入 `@opentiny/tiny-robot/dist/style.css`。普通 Markdown 的原始 HTML 默认关闭；`features.htmlPreview` 单独控制 fenced HTML 的沙箱预览。
 
+## Node 与 SSR 边界
+
+`TrMarkdown` 当前按客户端组件使用。组件包没有 SSR 支持承诺；应用使用 SSR、预渲染或 Node 原生 ESM 导入时，应在客户端入口动态加载并挂载 Markdown 组件，避免在服务端模块图中直接导入它。浏览器中的 Vite 消费检查不等于 Node 原生导入或 hydration 通过。
+
+在组件和 SVG 包已经构建后，可以用真实 tarball 做一次边界诊断：
+
+```bash
+node scripts/test-package-node-boundary.mjs
+```
+
+脚本会把 `@opentiny/tiny-robot` 和 `@opentiny/tiny-robot-svgs` 打包到临时项目，脱离 workspace 安装，然后用 Node 原生 ESM 导入两个包。安装启用严格 peer 检查。默认 diagnostic 模式只把“SVG manifest 仅有 `module`，Node 根导入寻找 `/index.js`，并且组件错误链明确来自该 SVG 包”识别为已知限制并返回 0；其他导入错误、probe 异常退出、超时、或服务端渲染失败都会返回非零。脚本只记录 Node 中观察到的全局状态，不把某个 Node 版本提供的 `navigator` 等全局误判为浏览器可用。需要把它作为未来 SSR 发布门禁时运行 `TINY_ROBOT_NODE_BOUNDARY_MODE=gate node scripts/test-package-node-boundary.mjs`；该模式要求 SVG 和组件包导入成功、probe 正常退出且 `TrMarkdown` 的最小服务端渲染通过。即使 gate 通过，也只证明该最小 smoke，不代表完整 SSR、hydration 或高级 Markdown 功能已经获得支持。
+
 ## Bubble 集成
 
 Bubble 集成不需要修改 Bubble 源码，推荐通过 `BubbleRenderers.Markdown` 接入。

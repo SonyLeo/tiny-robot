@@ -783,6 +783,13 @@ git diff --check
 
 自动源码检查通过不关闭上表。此次检视也确认主 Agent 的 Vite tarball consumer 已通过；单独运行 components build 不等于构建所有 workspace 依赖，Node 原生包解析、源码 alias 与 Vite consumer 是不同证据。R6 进入进行中，尚未完成正式集成与全量独立检视。
 
+### R6c 记录（2026-11-28）：真实 tarball 的 Node/SSR 边界
+
+- 新增 `scripts/test-package-node-boundary.mjs`，打包已构建的组件与 SVG 包，脱离 workspace 严格 peer 安装 Vue 和同版本 `@vue/server-renderer`，分别检查原生 Node ESM 根入口与最小服务端正文渲染。没有修改 SVG manifest、替换 dist 或使用源码 alias 绕过包解析。
+- 主 Agent 在 Node `22.23.4`、pnpm `9.15.0`、Vue `3.5.46` 下独立复跑：默认 diagnostic 返回 `0`，识别出的限制是 SVG 包仅声明 `module`，Node 寻找不存在的 `@opentiny/tiny-robot-svgs/index.js`；组件根入口也被同一 SVG 依赖链阻断。SSR smoke 因导入失败而未执行，不记为通过。Node 内置 `navigator` 的存在只记录为环境事实，不用来推断浏览器 DOM 可用。
+- `TINY_ROBOT_NODE_BOUNDARY_MODE=gate node scripts/test-package-node-boundary.mjs` 独立复跑返回 `1`，明确拒绝将该候选记为 Node/SSR 通过。默认 diagnostic 仅容许这一有 manifest 与错误链证据的已知入口限制，未知导入异常、SSR 输出缺正文、进程异常或超时均失败；后续 SVG 入口策略改变后必须重新测量。
+- 组件使用文档明确当前客户端接入边界，SSR 应用在客户端入口动态加载并挂载。最低 Vue `3.3.11` 的 strict 安装与 Node diagnostic 亦已由主 Agent 独立复跑，返回 `0` 并识别同一 SVG 入口限制。此阶段关闭的是边界调查与说明，未获得 SSR/hydration 支持，也未宣称修复 SVG 包发布入口。云 Node 20 runner与正式集成候选仍待复验。
+
 ### R2c 记录（2026-11-28）：KaTeX 异步渲染与 scope 清理
 
 - 独立检视发现 `useKatexRenderer` 虽用 revision 阻止旧公式覆盖新公式，但卸载时没有使 pending 任务失效。本次增加 scope dispose 失效处理，resolve/reject 都检查实例存活和 revision，不在卸载后回写公式 HTML、错误或状态。真实 renderer 仍为默认路径，测试注入仅位于未公开导出的内部 composable。
