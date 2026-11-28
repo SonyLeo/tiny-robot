@@ -790,6 +790,13 @@ git diff --check
 - `TINY_ROBOT_NODE_BOUNDARY_MODE=gate node scripts/test-package-node-boundary.mjs` 独立复跑返回 `1`，明确拒绝将该候选记为 Node/SSR 通过。默认 diagnostic 仅容许这一有 manifest 与错误链证据的已知入口限制，未知导入异常、SSR 输出缺正文、进程异常或超时均失败；后续 SVG 入口策略改变后必须重新测量。
 - 组件使用文档明确当前客户端接入边界，SSR 应用在客户端入口动态加载并挂载。最低 Vue `3.3.11` 的 strict 安装与 Node diagnostic 亦已由主 Agent 独立复跑，返回 `0` 并识别同一 SVG 入口限制。此阶段关闭的是边界调查与说明，未获得 SSR/hydration 支持，也未宣称修复 SVG 包发布入口。云 Node 20 runner与正式集成候选仍待复验。
 
+### R6d 记录（2026-11-28）：真实 Bubble 内容所有权与窄屏回归
+
+- 新增真实 Bubble fixture 与 `bubble-markdown-compat.spec.ts`，调用链为 `TrBubbleProvider → TrBubble → BubbleContentWrapper → Bubble Markdown renderer → TrMarkdown`。fixture 只限定外层宽度和字体，不向 Bubble 子节点注入布局修复。
+- 主 Agent 独立运行 `pnpm -F tiny-robot-test exec playwright test -c playwright-markdown-bubble-ct.config.ts --workers=1 --reporter=line src/markdown-ct/bubble-markdown-compat.spec.ts`：`1 passed, 3 failed`。scoped Markdown 配置优先级与动态更新通过；`markdown.content` 可覆盖 resolver 正文，内容所有权失败；320/375px 的实际 Bubble box 均为 `625.34375px`，超出可用宽度。失败断言保留，不改为 skip/xfail，也不把新发现从默认 CT 门禁中排除。
+- 最小后续补丁已定位：Bubble Markdown renderer 过滤顶层及 scoped `content`，确保正文由 resolver 唯一提供；Bubble grid/content/box 收敛 `min-width: 0` 与 `minmax(0, 1fr)`，保留代码和表格自身横向滚动。legacy `mdConfig` 与仅限 `schema-card`/`schema` 的 sanitizer 映射仍需与 adapter 一起验收，不接受任意标签/属性扩展。
+- 当前 `packages/components/src/markdown/AGENTS.md` 明确规定正常 Markdown 任务不修改 Bubble source，除非用户明确要求 Bubble 修改。因此此阶段仅形成回归与最小修改范围，不在 TrMarkdown 中探测父组件绕过边界，也不修改集成演练 worktree 的暂存/未提交内容。后续正式集成或明确的 Bubble 修复授权后，必须让上述三项失败转绿并重验多实例/混合内容/安全路径。R6/G5 仍未通过。
+
 ### R2c 记录（2026-11-28）：KaTeX 异步渲染与 scope 清理
 
 - 独立检视发现 `useKatexRenderer` 虽用 revision 阻止旧公式覆盖新公式，但卸载时没有使 pending 任务失效。本次增加 scope dispose 失效处理，resolve/reject 都检查实例存活和 revision，不在卸载后回写公式 HTML、错误或状态。真实 renderer 仍为默认路径，测试注入仅位于未公开导出的内部 composable。
