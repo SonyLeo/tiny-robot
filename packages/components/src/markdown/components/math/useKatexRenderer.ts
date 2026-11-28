@@ -1,10 +1,12 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { renderKatex } from './renderKatex'
 import { getKatexErrorMessage } from './utils'
 
 export interface UseKatexRendererOptions {
   displayMode: () => boolean
   formula: () => string
+  /** Internal test/runtime seam; callers use the real renderer by default. */
+  renderKatex?: typeof renderKatex
 }
 
 export const useKatexRenderer = (options: UseKatexRendererOptions) => {
@@ -16,6 +18,7 @@ export const useKatexRenderer = (options: UseKatexRendererOptions) => {
   const hasKatexError = ref(false)
 
   let renderRevision = 0
+  let mounted = true
 
   const renderFormula = async () => {
     const currentRevision = ++renderRevision
@@ -35,12 +38,12 @@ export const useKatexRenderer = (options: UseKatexRendererOptions) => {
     hasKatexError.value = false
 
     try {
-      const result = await renderKatex({
+      const result = await (options.renderKatex || renderKatex)({
         displayMode: displayMode.value,
         formula: nextFormula,
       })
 
-      if (currentRevision !== renderRevision) {
+      if (!mounted || currentRevision !== renderRevision) {
         return
       }
 
@@ -49,7 +52,7 @@ export const useKatexRenderer = (options: UseKatexRendererOptions) => {
       hasKatexError.value = result.isError
       state.value = result.isError ? 'error' : 'ready'
     } catch (error) {
-      if (currentRevision !== renderRevision) {
+      if (!mounted || currentRevision !== renderRevision) {
         return
       }
 
@@ -61,6 +64,11 @@ export const useKatexRenderer = (options: UseKatexRendererOptions) => {
   }
 
   watch([formula, displayMode], renderFormula, { immediate: true })
+
+  onScopeDispose(() => {
+    mounted = false
+    renderRevision += 1
+  })
 
   return {
     errorMessage,

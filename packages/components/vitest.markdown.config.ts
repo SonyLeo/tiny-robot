@@ -25,6 +25,7 @@ export default defineConfig({
         'src/markdown/utils/citations.ts',
         'src/markdown/utils/footnotes.ts',
         'src/markdown/components/html-preview/utils.ts',
+        'src/markdown/components/math/useKatexRenderer.ts',
       ],
       exclude: ['**/*.d.ts'],
       thresholds: {

@@ -783,6 +783,13 @@ git diff --check
 
 自动源码检查通过不关闭上表。此次检视也确认主 Agent 的 Vite tarball consumer 已通过；单独运行 components build 不等于构建所有 workspace 依赖，Node 原生包解析、源码 alias 与 Vite consumer 是不同证据。R6 进入进行中，尚未完成正式集成与全量独立检视。
 
+### R2c 记录（2026-11-28）：KaTeX 异步渲染与 scope 清理
+
+- 独立检视发现 `useKatexRenderer` 虽用 revision 阻止旧公式覆盖新公式，但卸载时没有使 pending 任务失效。本次增加 scope dispose 失效处理，resolve/reject 都检查实例存活和 revision，不在卸载后回写公式 HTML、错误或状态。真实 renderer 仍为默认路径，测试注入仅位于未公开导出的内部 composable。
+- 新增 7 项确定性 effect scope 回归：卸载后 resolve/reject、不产生未处理 rejection、真实 rejection 后恢复、KaTeX 错误结果回退、displayMode 单独变化、空公式使旧结果失效、逆序完成、多实例隔离及 scope 停止后的 watcher 清理。测试直接调用真实 composable，未通过重写宿主 DOM 或延时猜测异步顺序。
+- 主 Agent 独立执行 unit coverage：`115 passed`；显式纳入 `useKatexRenderer.ts` 后整体语句/行 `97.98%`、分支 `95.03%`、函数 `98.90%`，该文件语句/行/函数 `100%`、分支 `94.11%`。核心六文件逐文件 gate 继续通过。既有 Chromium Markdown CT 单独复跑为 `76 passed, 2 opt-in skipped`，该次不包含新增 VueUse 与 Bubble 兼容 describe，不能代替最终全套结果。
+- R2 的本项生命周期缺口已修复；Mermaid/高亮/解析/集成的其他异常路径仍按原门禁收敛，R2 整体不因此结案。
+
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
 - 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建及 packed consumer、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败和 packed consumer 失败都会阻断并保留报告。
