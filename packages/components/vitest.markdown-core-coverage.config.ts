@@ -15,6 +15,7 @@ export default defineConfig({
         'src/markdown/stream/useStreamTokenScheduler.ts',
         'src/markdown/parser/markdownItAdapter.ts',
         'src/markdown/utils/url.ts',
+        'src/markdown/composables/useClipboardState.ts',
       ],
       exclude: ['**/*.d.ts'],
       thresholds: {

@@ -811,6 +811,13 @@ git diff --check
 - 主 Agent 独立执行 unit coverage：`115 passed`；显式纳入 `useKatexRenderer.ts` 后整体语句/行 `97.98%`、分支 `95.03%`、函数 `98.90%`，该文件语句/行/函数 `100%`、分支 `94.11%`。核心六文件逐文件 gate 继续通过。既有 Chromium Markdown CT 单独复跑为 `76 passed, 2 opt-in skipped`，该次不包含新增 VueUse 与 Bubble 兼容 describe，不能代替最终全套结果。
 - R2 的本项生命周期缺口已修复；Mermaid/高亮/解析/集成的其他异常路径仍按原门禁收敛，R2 整体不因此结案。
 
+### R2d 记录（2026-11-28）：复制异步任务、fallback DOM 与计时器清理
+
+- `useClipboardState` 在 scope dispose 时失效 pending request 并清理 restore timer，卸载后调用 `copy()` 直接返回；较早的剪贴板 Promise 不再触发 DOM fallback 或回写新请求状态。新请求开始时取消旧 restore timer，避免旧计时器提前清除新反馈。fallback textarea 的 `select/execCommand` 无论返回 false 或抛错均通过 `finally` 移除，失败不重复执行 fallback。
+- 新增 10 项单测覆盖 pending resolve/reject 后卸载、disposed 调用、无 Clipboard API、拒绝后 fallback、copy command false/throw、重叠请求、旧 timer 取消和零时长反馈。正常用户使用时源码复制内容保持原值，未引入组件公共 API 或更改 copy 源文。
+- 主 Agent 独立复跑 `125 unit passed`；整体显式 scope 语句/行 `97.90%`、分支 `94.79%`、函数 `98.96%`。新增 composable 同时进入 unit 与 core coverage include，逐文件为 `96.39%` 语句/行、`90.62%` 分支、`100%` 函数，七个高风险模块的 `95/90` gate 通过。核心 scope 汇总为 `97.66/93.37/100%`。
+- Chromium/WebKit 复制 focused CT 各 `3 passed`，覆盖代码复制反馈、源码一致、失败宣布及恢复；components build 与 Vue `3.3.11`/`3.5.46` strict tarball consumer 通过。该子项修复异步生命周期，不关闭真实 Bubble、Shiki WebKit 与视觉/业务验收门槛。
+
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
 - 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建及 packed consumer、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败和 packed consumer 失败都会阻断并保留报告。

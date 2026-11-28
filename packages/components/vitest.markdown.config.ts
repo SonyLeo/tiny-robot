@@ -26,6 +26,7 @@ export default defineConfig({
         'src/markdown/utils/footnotes.ts',
         'src/markdown/components/html-preview/utils.ts',
         'src/markdown/components/math/useKatexRenderer.ts',
+        'src/markdown/composables/useClipboardState.ts',
       ],
       exclude: ['**/*.d.ts'],
       thresholds: {
