@@ -135,8 +135,17 @@ jobs:
 
   markdown-ct-chromium:
     name: Markdown source CT (Chromium)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-noble
     timeout-minutes: 35
+    env:
+      CI: 'true'
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      PLAYWRIGHT_HTML_REPORT: playwright-report/chromium
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -161,11 +170,12 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
       - name: Install Chromium and system dependencies
-        run: pnpm -F tiny-robot-test exec playwright install --with-deps chromium
+        working-directory: packages/test
+        run: pnpm exec playwright install --with-deps chromium
       - name: List discovered Markdown CT
         run: pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --list src/markdown-ct
       - name: Run Markdown source CT
-        run: PLAYWRIGHT_HTML_REPORT=playwright-report pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line,html src/markdown-ct
+        run: pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=line,html src/markdown-ct
       - name: Upload Chromium CT diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -173,13 +183,22 @@ jobs:
           name: markdown-ct-chromium-${{ github.run_id }}
           if-no-files-found: ignore
           path: |
-            packages/test/playwright-report
+            packages/test/playwright-report/chromium
             packages/test/test-results
 
   markdown-ct-webkit:
     name: Markdown source CT (WebKit)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-noble
     timeout-minutes: 35
+    env:
+      CI: 'true'
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      PLAYWRIGHT_HTML_REPORT: .cache/playwright-ct-webkit/report
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -204,11 +223,12 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
       - name: Install WebKit and system dependencies
-        run: pnpm -F tiny-robot-test exec playwright install --with-deps webkit
+        working-directory: packages/test
+        run: pnpm exec playwright install --with-deps webkit
       - name: List discovered Markdown CT
         run: pnpm -F tiny-robot-test exec playwright test -c playwright-ct.webkit.config.ts --list src/markdown-ct
       - name: Run Markdown source CT
-        run: PLAYWRIGHT_HTML_REPORT=.cache/playwright-ct-webkit/report pnpm -F tiny-robot-test exec playwright test -c playwright-ct.webkit.config.ts --workers=1 --reporter=line,html src/markdown-ct
+        run: pnpm -F tiny-robot-test exec playwright test -c playwright-ct.webkit.config.ts --workers=1 --reporter=line,html src/markdown-ct
       - name: Upload WebKit CT diagnostics
         if: always()
         uses: actions/upload-artifact@v4

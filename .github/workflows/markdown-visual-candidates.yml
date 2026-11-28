@@ -23,11 +23,14 @@ jobs:
         include:
           - browser: chromium
             config: playwright-ct.config.ts
+            report_dir: playwright-report/chromium
           - browser: webkit
             config: playwright-ct.webkit.config.ts
+            report_dir: .cache/playwright-ct-webkit/report
     env:
       CI: 'true'
-      PLAYWRIGHT_HTML_REPORT: playwright-report/${{ matrix.browser }}
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      PLAYWRIGHT_HTML_REPORT: ${{ matrix.report_dir }}
     defaults:
       run:
         shell: bash
@@ -100,7 +103,7 @@ jobs:
         with:
           name: markdown-phase0-${{ matrix.browser }}-linux-report-${{ github.run_id }}
           if-no-files-found: error
-          path: packages/test/playwright-report/${{ matrix.browser }}
+          path: packages/test/${{ matrix.report_dir }}
 
       - name: Upload failed candidate diagnostics
         if: failure()
@@ -109,6 +112,6 @@ jobs:
           name: markdown-phase0-${{ matrix.browser }}-linux-diagnostics-${{ github.run_id }}
           if-no-files-found: ignore
           path: |
-            packages/test/playwright-report/${{ matrix.browser }}
+            packages/test/${{ matrix.report_dir }}
             packages/test/test-results
             packages/test/src/markdown-ct/tr-markdown-phase0.spec.ts-snapshots/*-${{ matrix.browser }}-linux.png

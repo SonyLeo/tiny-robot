@@ -110,6 +110,20 @@ pnpm exec playwright show-report .cache/playwright-ct-webkit/report
 
 在 WebKit 26.5 + Playwright 1.62.0 下，`tr-markdown-code-html.spec.ts` 当前预期为 7 项通过、1 项失败：失败只发生在 Shiki full code transformer 的 `.shiki .line.diff.add` 断言。代码仍然正确渲染，但 `[!code ++]` 作为普通注释保留；Chromium 的同一用例通过。Shiki 2.5 的原生 JavaScript regex engine 在独立语料中可转换该标记，因而现有证据只定位到 WebKit 与 Shiki notation transformer 的组合差异，不能据此修改组件行为或将失败静默掉。键盘横向滚动用例应继续通过。
 
+### CI 浏览器运行时与视觉候选
+
+正式 Markdown Chromium/WebKit CT 与手动视觉候选使用同一 Linux 运行时：GitHub Actions `ubuntu-24.04` runner 上的
+`mcr.microsoft.com/playwright:v1.62.0-noble` 容器。容器内的 Playwright 浏览器目录固定为
+`/ms-playwright`，并由各 job 显式安装所需的 Chromium 或 WebKit；字体和 fontconfig 使用该 Playwright
+镜像提供的系统环境，不在 workflow 中覆盖额外字体路径。正式 CT 的报告分别写入
+`playwright-report/chromium` 和 `.cache/playwright-ct-webkit/report`，诊断 artifact 同时保留报告与
+`test-results`。
+
+`.github/workflows/markdown-visual-candidates.yml` 只能通过手动 dispatch 运行。它在相同的容器、浏览器版本和
+`CI=true` 设置下生成 Linux PNG candidate，严格要求每个浏览器得到 3 个非空文件后才上传 candidate 与报告；
+它不会自动生成、更新或接受正式 baseline。正式 CT workflow 不使用 `--update-snapshots`，candidate artifact
+需要经过人工审阅后才能用于后续变更。
+
 ## 调试指南
 
 ### 本地调试
