@@ -1,0 +1,114 @@
+name: Markdown Visual Candidates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9.15.0'
+
+jobs:
+  phase0-visual-candidates:
+    name: Phase 0 ${{ matrix.browser }} Linux candidates
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-noble
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            config: playwright-ct.config.ts
+          - browser: webkit
+            config: playwright-ct.webkit.config.ts
+    env:
+      CI: 'true'
+      PLAYWRIGHT_HTML_REPORT: playwright-report/${{ matrix.browser }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Install ${{ matrix.browser }} browser
+        working-directory: packages/test
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: List phase 0 screenshot tests
+        working-directory: packages/test
+        run: >-
+          pnpm exec playwright test -c ${{ matrix.config }} --list
+          --grep 'production default standalone and Bubble screenshot surfaces stable|captures the Bubble narrow dark baseline'
+          src/markdown-ct/tr-markdown-phase0.spec.ts
+
+      - name: Generate Linux screenshot candidates
+        working-directory: packages/test
+        run: >-
+          pnpm exec playwright test -c ${{ matrix.config }} --workers=1
+          --update-snapshots --reporter=line,html
+          --grep 'production default standalone and Bubble screenshot surfaces stable|captures the Bubble narrow dark baseline'
+          src/markdown-ct/tr-markdown-phase0.spec.ts
+
+      - name: Validate Linux PNG candidates
+        working-directory: packages/test
+        run: |
+          set -euo pipefail
+          snapshot_dir='src/markdown-ct/tr-markdown-phase0.spec.ts-snapshots'
+          mapfile -t candidates < <(find "$snapshot_dir" -maxdepth 1 -type f -name '*-${{ matrix.browser }}-linux.png' -print | sort)
+          if [[ "${#candidates[@]}" -ne 3 ]]; then
+            printf 'Expected exactly 3 %s Linux PNG candidates, found %s:\n' '${{ matrix.browser }}' "${#candidates[@]}" >&2
+            printf '%s\n' "${candidates[@]}" >&2
+            exit 1
+          fi
+          for candidate in "${candidates[@]}"; do
+            if [[ ! -s "$candidate" ]]; then
+              printf 'Candidate is missing or empty: %s\n' "$candidate" >&2
+              exit 1
+            fi
+          done
+
+      - name: Upload Linux PNG candidates
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: markdown-phase0-${{ matrix.browser }}-linux-candidates-${{ github.run_id }}
+          if-no-files-found: error
+          path: packages/test/src/markdown-ct/tr-markdown-phase0.spec.ts-snapshots/*-${{ matrix.browser }}-linux.png
+
+      - name: Upload candidate report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: markdown-phase0-${{ matrix.browser }}-linux-report-${{ github.run_id }}
+          if-no-files-found: error
+          path: packages/test/playwright-report/${{ matrix.browser }}
+
+      - name: Upload failed candidate diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: markdown-phase0-${{ matrix.browser }}-linux-diagnostics-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            packages/test/playwright-report/${{ matrix.browser }}
+            packages/test/test-results
+            packages/test/src/markdown-ct/tr-markdown-phase0.spec.ts-snapshots/*-${{ matrix.browser }}-linux.png

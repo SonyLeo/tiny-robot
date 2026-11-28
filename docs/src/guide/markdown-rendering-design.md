@@ -194,6 +194,8 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 
 实施时先在独立 demo 复用相同原文，分别采集原生 default、匹配字号的 default、bubble/article 和真实 Bubble；每组记录主题、内容宽度（375/720px）、字体、字号、浏览器与候选 SHA。demo 只控制外层容器，不覆写 Markdown 内部排版。使用正文、标题、嵌套列表、表格、代码及高级块的实际计算样式和边界框定位问题，再修改对应 token 或节点结构。颜色对比度需使用最终合成背景计算，不能从 `color-mix()` 的字符串推断通过。
 
+截图基线必须区分运行平台。当前 phase0 仓库基线是 Darwin Chromium 的三张图，Ubuntu CI 不会把 `*-chromium-darwin.png` 当作 Linux 基线；Playwright 会按项目和平台寻找对应的 `*-chromium-linux.png` 或 `*-webkit-linux.png`。候选图使用独立的手动 workflow 生成：固定 `ubuntu-24.04`，运行在 `mcr.microsoft.com/playwright:v1.62.0-noble`，Node 20、pnpm 9.15.0，Chromium/WebKit 分别复用 `playwright-ct.config.ts` 和 `playwright-ct.webkit.config.ts`。每个浏览器只执行 phase0 的两个截图测试（默认 standalone/Bubble 与 375px Bubble dark），通过 `--update-snapshots` 生成三张 Linux PNG；不顺带执行 phase0 的安全、流式或其他 CT。候选 workflow 在上传前精确检查当前浏览器恰好有三个非空 `*-linux.png`，并上传 PNG 和 HTML/report 产物，测试失败时另上传诊断产物。候选容器目前与正式 `markdown-quality` 的 `ubuntu-latest`、非容器 CT lane 不同，候选不能宣称已经代表正式 gate 环境；正式 lane 的 Ubuntu/Playwright 环境仍需对齐后再复验，或在正式环境重新生成候选。候选仅用于同一 SHA 的人工视觉审核，不是正式发布门禁，也不自动替换 Darwin 或合并 baseline；审核通过并完成正式 lane 对齐后，再合并 Linux baseline，并用同一 SHA 运行正式 Chromium/WebKit workflow。
+
 当前仅完成源码规则盘点；尚未完成双方运行态同语料截图、完整节点对比度计算、真实 Safari/VoiceOver、200% 缩放与三人视觉评分。R4 保持进行中。
 
 ### 兼容、性能与可复现性
