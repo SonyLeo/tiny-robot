@@ -666,17 +666,17 @@ git diff --check
 
 ### 下一轮执行状态与证据模板
 
-| 阶段 | 状态     | 下一步                                                                                                                                                                        |
-| ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                                         |
-| R1   | 部分完成 | 六个高风险文件已有逐文件 95/90 核心 coverage gate；115 项 unit 通过，当前显式 scope 为 97.98/95.03/98.90%；KaTeX 生命周期已有 unit，其他 Vue wrapper 仍由 CT 覆盖；整体未结案 |
-| R2   | 进行中   | R2a parser、R2b highlight reject 和 R2c KaTeX 生命周期已验收；继续覆盖组件/集成异常和多实例场景                                                                               |
-| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过                           |
-| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                                         |
-| R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                           |
-| R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成                   |
-| R7   | 进行中   | 完整 Chromium CT 当前 79 passed/3 Bubble failures/2 opt-in skipped；云 runner、Linux/WebKit 截图基线与最终集成候选仍待；不以历史绿色结果替代当前红灯                          |
-| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                            |
+| 阶段 | 状态     | 下一步                                                                                                                                                      |
+| ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                       |
+| R1   | 部分完成 | 七个高风险文件已有逐文件 95/90 核心 coverage gate；125 项 unit 通过，当前显式 scope 为 97.90/94.79/98.96%；KaTeX/clipboard 生命周期已有 unit；整体未结案    |
+| R2   | 进行中   | R2a parser、R2b highlight reject、R2c KaTeX 和 R2d clipboard 生命周期已验收；继续覆盖组件/集成异常和多实例场景                                              |
+| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过         |
+| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                       |
+| R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待         |
+| R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成 |
+| R7   | 进行中   | 完整 Chromium CT 当前 79 passed/3 Bubble failures/2 opt-in skipped；云 runner、Linux/WebKit 截图基线与最终集成候选仍待；不以历史绿色结果替代当前红灯        |
+| R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                          |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
 
@@ -817,6 +817,13 @@ git diff --check
 - 新增 10 项单测覆盖 pending resolve/reject 后卸载、disposed 调用、无 Clipboard API、拒绝后 fallback、copy command false/throw、重叠请求、旧 timer 取消和零时长反馈。正常用户使用时源码复制内容保持原值，未引入组件公共 API 或更改 copy 源文。
 - 主 Agent 独立复跑 `125 unit passed`；整体显式 scope 语句/行 `97.90%`、分支 `94.79%`、函数 `98.96%`。新增 composable 同时进入 unit 与 core coverage include，逐文件为 `96.39%` 语句/行、`90.62%` 分支、`100%` 函数，七个高风险模块的 `95/90` gate 通过。核心 scope 汇总为 `97.66/93.37/100%`。
 - Chromium/WebKit 复制 focused CT 各 `3 passed`，覆盖代码复制反馈、源码一致、失败宣布及恢复；components build 与 Vue `3.3.11`/`3.5.46` strict tarball consumer 通过。该子项修复异步生命周期，不关闭真实 Bubble、Shiki WebKit 与视觉/业务验收门槛。
+
+### R6e 记录（2026-11-28）：Shiki 官方引擎隔离比较
+
+- 新增独立 `playwright-ct.phase4-highlight-spike.config.ts` 与 phase4 fixture，位于默认 Markdown CT testDir 之外。主 Agent 独立运行两个 project，各 `1 passed`：Chromium 的 JS/WASM 引擎均产生四类正确 notation；WebKit JS 引擎的行尾注释被拆分为多个 token，原 marker 仍在，官方 v3 transformer 无法识别；同语料的官方 Oniguruma/WASM 引擎能生成正确行 class。没有修改生产引擎、UA 分支、公共 API、依赖版本或断言来掩盖缺陷。
+- 两引擎在 transformer 启用时仍将字面量字符串内的 `// [!code ++]` 识别为 marker；关闭 transformer 则两者保留完整源文。这是独立于 WebKit tokenization 的上游语义限制，换引擎不消除。生产默认 `enableTransformer: false` 保持。
+- 此原型采用 `shiki/wasm` 内联运行时，不产生单独 WASM 请求；安装包 `onig.wasm` 为 `466610` bytes，内联模块 gzip 约 `231226` bytes。完整 CT fixture chunk 约 `1213.4 KB / 339 KB gzip`，包含 Shiki core/语言/主题/两引擎，不能称为组件或 WASM 的实际增量。两个浏览器单次四渲染约 115/140ms，仅为本机诊断样本，不是 SLO。
+- 下一步在生产候选评估仅显式 transformer 路径使用官方 WASM 的资源增量、加载失败回退、缓存/流式以及 CSP；现有原型未设置 CSP，不据此宣布 restrictive CSP 通过。只在这些门槛通过后决定是否接入；当前生产 WebKit notation 两项失败仍保留，R6/R7 未通过。
 
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 

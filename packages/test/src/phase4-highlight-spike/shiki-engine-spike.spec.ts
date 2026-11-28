@@ -2,15 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-vue'
 import ShikiEngineSpike from '../../../components/phase4-highlight-spike/ShikiEngineSpike.story.vue'
 
 test.describe('Shiki engine WebKit spike', () => {
-  test('compares official notation transformers with JS and Oniguruma engines', async ({
-    mount,
-    page,
-    browserName,
-  }) => {
-    const requested = new Set<string>()
-    page.on('response', (response) => {
-      if (/wasm|shiki|onig/i.test(response.url())) requested.add(response.url())
-    })
+  test('compares official notation transformers with JS and Oniguruma engines', async ({ mount, browserName }) => {
     const component = await mount(ShikiEngineSpike)
     const result = component.getByTestId('shiki-engine-results')
     await expect(result).not.toHaveText('{}', { timeout: 30_000 })
@@ -72,9 +64,5 @@ const literal = '// [!code ++]'`,
       expect(jsLines.map((line) => line.text)).toEqual(wasmLines.map((line) => line.text))
       expect(jsLines.map((line) => line.className)).toEqual(wasmLines.map((line) => line.className))
     }
-    console.log(
-      'SHIKI_ENGINE_SPIKE_RESULT',
-      JSON.stringify({ browserName, parsed, jsLines, wasmLines, requested: [...requested] }),
-    )
   })
 })
