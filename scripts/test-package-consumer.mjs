@@ -123,7 +123,9 @@ const smoke = async () => {
       )}\n`,
     )
 
-    run('pnpm', ['install', '--ignore-scripts', '--reporter=append-only'], staging, { stdio: 'inherit' })
+    run('pnpm', ['install', '--strict-peer-dependencies', '--ignore-scripts', '--reporter=append-only'], staging, {
+      stdio: 'inherit',
+    })
     const installedManifest = JSON.parse(
       readFileSync(join(staging, 'node_modules/@opentiny/tiny-robot/package.json'), 'utf8'),
     )

@@ -11,6 +11,10 @@ const props = withDefaults(defineProps<ActionButtonProps>(), {
   tooltipPlacement: 'top',
 })
 
+const emit = defineEmits<{
+  click: [event: MouseEvent]
+}>()
+
 const ACTION_BUTTON_SIZE_MAP = {
   normal: '32px',
   small: '28px',
@@ -61,6 +65,7 @@ const buttonStyle = computed(() => {
       :style="buttonStyle"
       :disabled="props.disabled"
       @focus.capture="(event: FocusEvent) => event.stopPropagation()"
+      @click="emit('click', $event)"
     >
       <!-- 优先使用插槽，如果没有插槽则使用 icon prop -->
       <slot name="icon">
@@ -75,6 +80,7 @@ const buttonStyle = computed(() => {
     :class="['tr-action-button', { active: props.active }]"
     :style="buttonStyle"
     :disabled="props.disabled"
+    @click="emit('click', $event)"
   >
     <slot name="icon">
       <component :is="props.icon" />

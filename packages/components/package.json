@@ -72,7 +72,7 @@
     "@tiptap/extensions": "3.17.1",
     "@tiptap/pm": "3.17.1",
     "@tiptap/vue-3": "3.17.1",
-    "@vueuse/core": "^13.1.0",
+    "@vueuse/core": "^11.3.0",
     "highlight.js": "^11.11.1",
     "jsonrepair": "^3.13.1",
     "katex": "0.18.2",

@@ -317,7 +317,7 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 - `pnpm build:components` 通过，组件库 Markdown 入口为 166.90 kB / 40.62 kB gzip。`pnpm -F docs build` 通过，VitePress 生成客户端和服务端 bundle 及静态页面；仍有文档插件外部化提示与大 chunk 提示。库入口大小仅供对照。
 - 从仓库根目录先运行 `pnpm build:components`，再运行 `node scripts/test-package-consumer.mjs`，可复跑最终消费检查。脚本打包组件库及 SVG 工作区依赖，将两个本地 tarball 安装到临时 Vue 项目并用 Vite 构建，再用浏览器检查生产页面。已核对打包清单中的 SVG 依赖版本已改写、深色主题标记生效、有序列表保留 `start="3"`，以及显示 TypeScript、显示 Python、切换 Shiki 时分别按需下载相应的 JavaScript 文件并完成着色。运行无页面错误；消费端仍有 Vite 大 chunk 提示。这项检查覆盖本地打包产物，不代表 registry 发布或分支集成后的结果。
 - 新增语言通过现有 Highlight.js 安装解析，无新增生产依赖；`markdown-it`、`dompurify`、Vue peer 范围未改，Mermaid、KaTeX 和高亮引擎的构建外部化规则未改。本地解析依赖为 markdown-it 14.3.3、DOMPurify 3.4.18、Highlight.js 11.12.0、Shiki 2.5.0。仓库忽略 `pnpm-lock.yaml`，这些是验收版本，不是发布端固定版本。
-- Vue 版本边界：打包消费脚本默认测 Vue 3.5.46；设置 `TINY_ROBOT_CONSUMER_VUE_VERSION=3.3.11` 可复验声明下限。两组均以单一 Vue 安装运行，覆盖主题、列表语义、图片画廊打开/关闭及高亮按需加载。Vue 3.3.11 下，`@vueuse/core` 和 `@vueuse/shared` 13.9.0 的 `vue@^3.5.0` peer 仍产生安装警告。此结果证明这组 Markdown 浏览器场景可运行，不能代表严格 peer 安装或其余组件也通过；合入后用上游安装检查复核依赖约束。
+- Vue 版本边界：打包消费脚本默认测 Vue 3.5.46；设置 `TINY_ROBOT_CONSUMER_VUE_VERSION=3.3.11` 可复验声明下限。两组均以单一 Vue 安装运行，覆盖主题、列表语义、图片画廊打开/关闭及高亮按需加载。此前 Vue 3.3.11 检查未使用 `--strict-peer-dependencies`，只能证明该浏览器场景可运行，不能称为严格 peer 验收；本轮已把 consumer 安装改为显式 strict peer，并将 markdown-build 配成 Vue 3.3.11/3.5.46 matrix。主 Agent 已在修复后候选上通过两版本 strict tarball consumer；这证明源码包构建后的 client consumer 证据，不等同于 Node/SSR 或完整集成验收。
 - 后续：用同一组中文语料收集阶段 3 三人盲评意见，记录评分和需调整项；分支集成时复跑 Markdown CT、Markdown/Bubble 集成用例、组件和文档构建、打包消费检查。当前未与 `robot/develop` 集成，也未发布。
 - 阶段 3 键盘补丁后，重新运行全部 Markdown Chromium CT（47 通过，1 项可选量测默认跳过）、Markdown/Bubble E2E（4 通过）及 WebKit 专项键盘 CT（2 通过）。组件和测试类型检查、组件包构建、文档构建与本地打包消费检查均通过。WebKit 仅运行了这两项验收，未将结果外推为全套 WebKit 回归通过。
 - 在安装 WebKit 26.5 的环境中，已用隔离 Playwright CT 配置运行 `tr-markdown-code-html.spec.ts`：7 项通过、1 项失败。唯一失败为 `.shiki .line.diff.add`：代码块正常高亮，但 `[!code ++]` 保留为普通注释，未转换为 Shiki `diff add` 行；同一组件测试在 Chromium 通过。Shiki 2.5 原生 JavaScript regex engine 的 `auto` 和 `ES2018` 均可转换独立验证语料，但组件路径在 WebKit 仍失败，原因尚未确认。此已复现差异限于可选 Shiki notation transformer 的 WebKit 组合，不影响本轮通过的键盘横滚测试；默认高亮仍为 Highlight.js。阶段 4 已记录已比较的实现和语言选择，不代表所有可选引擎组合在各浏览器等价。
@@ -673,7 +673,7 @@ git diff --check
 | R2   | 进行中   | R2a parser 与 R2b highlight reject 回退已有 CT；继续覆盖组件/集成异常和多实例场景                                                                                                                      |
 | R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过                                                    |
 | R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                                                                  |
-| R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                                                     |
+| R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待                                                    |
 | R6   | 进行中   | R6a 独立集成检视已记录；VueUse/Vue peer、Node/SSR边界、Bubble adapter/sanitizer兼容和正式合并候选验收仍待关闭                                                                                          |
 | R7   | 进行中   | Markdown workflow 本地静态验收/核心命令通过；tarball consumer 已通过并纳入 workflow；Shiki/KaTeX 候选 Chromium 74 passed/2 skipped、WebKit 72 passed/2 缺基线失败/2 skipped；云 runner及集成候选待验证 |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                                                                     |
@@ -782,6 +782,13 @@ git diff --check
 | 发布收口   | feature 没有最终 CHANGELOG/迁移/回退签收；上游发布脚本和 package manager 在演练中发生大量变化                                                         | 合并后适配现有发布脚本而非搬入全套演练 index；发布前必选 job、版本/tag/SHA 和包内容对应，保留产物安装及回退版本。未授权发布前只准备本地材料                                                                                                                           |
 
 自动源码检查通过不关闭上表。此次检视也确认主 Agent 的 Vite tarball consumer 已通过；单独运行 components build 不等于构建所有 workspace 依赖，Node 原生包解析、源码 alias 与 Vite consumer 是不同证据。R6 进入进行中，尚未完成正式集成与全量独立检视。
+
+### R6b 记录（2026-11-28）：Vue 3.3 peer 下限与 VueUse 兼容性收口
+
+- 组件仍声明 Vue `^3.3.11`，此前直接依赖 `@vueuse/core@^13.1.0` 会解析到 13.9.0；该版本的 `core` 与 `shared` peer 要求 Vue `^3.5.0`，因此最低 Vue consumer 会产生 peer 冲突。
+- 依赖审查确认 `@vueuse/core@11.3.0` 的 peerDependencies 不包含 Vue，依赖 `vue-demi >=0.14.10`；12.8.2 和 13.9.0 仍要求 Vue 3.5。上传按钮使用 VueUse 11 的 `useFileDialog({})` 后由本地 `open(options?)` 合并当前 props 默认值并允许选项覆盖；SuggestionPills 将动态 item 监听改为显式注册，并用 scope/unmount 幂等清理，避免异步 watch 回调中的生命周期注册风险。
+- 主 Agent 两次独立复跑新增兼容 CT，均为上传按钮失败、pills 通过，因此前一轮子代理提前写入的“Chromium/WebKit 各 2 passed”结论已撤回。真实缺陷定位到 ActionButton 多根模板不自动透传 `click`，现已在 tooltip/普通按钮两条路径显式 emit 点击事件。修复后的真实 filechooser 回归覆盖点击、Enter、exposed open/选项覆盖、文件选择与 reset、动态 props 和禁用按钮；pills 回归验证替换元素、事件切换、关闭/重启及卸载时同一 element/type/handler 被移除。修复后主 Agent 独立复跑 Chromium/WebKit focused 各 `2 passed`，组件和 test 类型检查、受影响文件 ESLint/Prettier 均通过；完整 source CT 继续单独记录结果。
+- `packages/components/package.json` 将 `@vueuse/core` 调整为 `^11.3.0`，保留 Vue `^3.3.11` peer 下限；没有修改全仓 Vue 版本，也没有使用 peer suppress 或强制覆盖。主 Agent 已通过 components build、完整 test 包类型检查与两版本 strict tarball consumer（Vue `3.3.11`/`3.5.46`）。产物检查覆盖列表、主题、gallery 和高亮按需 chunk，不据此外推全组件或 SSR 通过。该子阶段不关闭 R6 的 Bubble、正式集成及云 runner 缺口。
 
 ### R6c 记录（2026-11-28）：真实 tarball 的 Node/SSR 边界
 

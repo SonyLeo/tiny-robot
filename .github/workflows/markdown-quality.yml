@@ -12,6 +12,7 @@ on:
       - 'packages/test/**'
       - 'packages/markdown-demo/**'
       - 'scripts/test-package-consumer.mjs'
+      - 'scripts/test-package-node-boundary.mjs'
   workflow_dispatch:
 
 permissions:
@@ -83,9 +84,13 @@ jobs:
         run: pnpm -F @opentiny/tiny-robot-markdown-demo type-check
 
   markdown-build:
-    name: Markdown component build, packed consumer, and demo build
+    name: Markdown component build, packed consumer (Vue ${{ matrix.vue }}), and demo build
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        vue: ['3.3.11', '3.5.46']
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -116,7 +121,13 @@ jobs:
       - name: Install Chromium and system dependencies for packed consumer
         run: pnpm -F tiny-robot-test exec playwright install --with-deps chromium
       - name: Run packed Markdown consumer
+        env:
+          TINY_ROBOT_CONSUMER_VUE_VERSION: ${{ matrix.vue }}
         run: node scripts/test-package-consumer.mjs
+      - name: Run Node and SSR boundary diagnostic (known client-only entry failure allowed)
+        env:
+          TINY_ROBOT_CONSUMER_VUE_VERSION: ${{ matrix.vue }}
+        run: node scripts/test-package-node-boundary.mjs
       - name: Build standalone Markdown demo
         run: pnpm -F @opentiny/tiny-robot-markdown-demo build
       - name: Explain build boundary

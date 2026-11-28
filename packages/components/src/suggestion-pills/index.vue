@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { IconArrowUp } from '@opentiny/tiny-robot-svgs'
-import {
-  MaybeElement,
-  onClickOutside,
-  unrefElement,
-  useElementSize,
-  useEventListener,
-  watchDebounced,
-} from '@vueuse/core'
-import { computed, isVNode, nextTick, ref, watch } from 'vue'
+import { MaybeElement, onClickOutside, unrefElement, useElementSize, watchDebounced } from '@vueuse/core'
+import { computed, isVNode, nextTick, onScopeDispose, onUnmounted, ref, watch } from 'vue'
 import { useSlotRefs } from '../shared/composables'
 import { SuggestionPillsEmits, SuggestionPillsProps, SuggestionPillsSlots } from './index.type'
 
@@ -156,21 +149,27 @@ const scrollIntoViewIfPartiallyHidden = (item: HTMLElement) => {
   }
 }
 
-let cleanup: (() => void) | null = null
+let cleanups: (() => void)[] = []
+
+const cleanupAutoScrollListeners = () => {
+  cleanups.forEach((cleanup) => cleanup())
+  cleanups = []
+}
 
 watch(
-  () => props.autoScrollOn,
-  (value) => {
-    if (cleanup) {
-      cleanup()
-      cleanup = null
-    }
+  [() => props.autoScrollOn, staticItemRefs],
+  ([value, itemRefs]) => {
+    cleanupAutoScrollListeners()
 
     if (value) {
-      cleanup = useEventListener(staticItemRefs, value, (ev) => {
-        if (ev.currentTarget) {
-          scrollIntoViewIfPartiallyHidden(ev.currentTarget as HTMLElement)
+      cleanups = itemRefs.map((item) => {
+        const handler = (ev: Event) => {
+          if (ev.currentTarget) {
+            scrollIntoViewIfPartiallyHidden(ev.currentTarget as HTMLElement)
+          }
         }
+        item.addEventListener(value, handler)
+        return () => item.removeEventListener(value, handler)
       })
     }
   },
@@ -178,6 +177,9 @@ watch(
     immediate: true,
   },
 )
+
+onScopeDispose(cleanupAutoScrollListeners)
+onUnmounted(cleanupAutoScrollListeners)
 
 defineExpose({
   children: computed(() => staticItemRefs.value.concat(floatingItemRefs.value)),

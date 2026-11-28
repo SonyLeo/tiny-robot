@@ -23,11 +23,18 @@ const { disabled: contextDisabled } = useSenderContext()
 const isDisabled = computed(() => props.disabled || contextDisabled.value)
 
 // 使用 vueuse 的 useFileDialog
-const { open, files } = useFileDialog({
-  accept,
-  multiple,
-  reset,
-})
+const { open: openFileDialog, files } = useFileDialog({})
+
+type FileDialogOpenOptions = Parameters<typeof openFileDialog>[0]
+
+const open = (options?: FileDialogOpenOptions) => {
+  openFileDialog({
+    accept: accept.value,
+    multiple: multiple.value,
+    reset: reset.value,
+    ...options,
+  })
+}
 
 // 处理文件选择
 watch(files, (selectedFiles) => {
