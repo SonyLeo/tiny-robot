@@ -32,7 +32,7 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 
 当前工作树是 `feat/markdown-comp`；阶段实施沿用该工作树，不为同一任务新建分支或 worktree。保持用户现有改动，不清理无关文件。
 
-历史阶段 0–6 的状态保留在下文。开发版进入生产版本的下一轮完整工作、测试矩阵和发布门槛见 [生产收敛与发布验收](#生产收敛与发布验收)。该部分当前全部为计划项，不能因方案已经写好而视作完成。
+历史阶段 0–6 的状态保留在下文。开发版进入生产版本的完整工作、测试矩阵和发布门槛见 [生产收敛与发布验收](#生产收敛与发布验收)。该部分持续记录已验收的子项及剩余门槛；以最新候选的执行记录为准，不能因方案写好或历史测试通过就视作当前生产准入完成。
 
 ## 总体验收门禁
 
@@ -337,17 +337,17 @@ Parser/renderer 整体替换、通用 IR 重构和完整 renderer 移植不在�
 
 ### 现状、缺口和执行位置
 
-| 项目         | 已有证据                                                                                                                  | 下一轮必须完成                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 单元测试     | R1a/R1b 已建立组件包 Vitest 入口并覆盖 fence/patch/grapheme/scheduler 和 parser adapter 映射                              | 后续补异步 parser/highlight guard 的适宜 unit 边界及 URL 策略审查；整体 Markdown 覆盖率继续按显式 source scope 增长 |
-| 源码组件测试 | 原功能分支历史记录为 Chromium 47 passed、1 个可选 benchmark skipped                                                       | 审查实际覆盖，新增缺口；最终合并候选重跑，不能沿用旧计数充作通过                                                    |
-| 跨浏览器     | WebKit 键盘专项通过；修复后全量 72 passed、2 failed（仅缺截图基线）、2 skipped；忽略截图的 WebKit CT 69 passed、1 skipped | 两张 WebKit 像素基线须经视觉评审；完成支持浏览器矩阵                                                                |
-| 视觉         | 默认排版已修改，有固定截图和匿名 A/B 材料                                                                                 | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件                                                        |
-| demo         | 独立 Vite 项目已存在且使用源码 alias                                                                                      | 集成 worktree 的首页增强验收仍有数学懒加载失败待收口；验证端口与页面身份，再只迁移 demo 专属差异                    |
-| 构建消费     | 原功能分支已做组件/docs 构建和两个 Vue 版本的本地打包消费                                                                 | 复验最终合并包、严格 peer、exports/CSS、懒加载和异常路径；Vue 下限存在 VueUse peer 警告                             |
-| develop      | 有独立合并演练；历史演练解过 13 个冲突并跑过多项验证                                                                      | 重新确认上游目标；复核候选 diff 和 Kit CT 类型错误，完成正式集成及最终回归                                          |
-| CI           | 当前 `pr-ci-e2e-test.yml` 调用 `pnpm test`，安装 Chromium；没有显式运行 Markdown CT 或 demo 测试                          | 增加明确的 unit、CT、demo 和 release consumer jobs，核查实际触发和必选状态                                          |
-| 性能/安全    | 有 parser 微基准、chunk 试验和部分安全 CT                                                                                 | 补端到端性能预算、资源上限、iframe 外联/消息边界和失败注入                                                          |
+| 项目         | 已有证据                                                                                                                                                  | 下一轮必须完成                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 单元测试     | 已有 138 项 unit，显式 scope 行/语句 98.15%、分支 95.20%、函数 97.24%；八个高风险文件逐文件 gate 通过                                                     | 其他自有逻辑按风险扩展；覆盖率仅代表配置中的文件，不能声称整个组件已有同等覆盖                   |
+| 源码组件测试 | 2026-11-29 Shiki/Mermaid 候选完整 Chromium 为 79 passed、3 failed、2 opt-in skipped                                                                       | 修复真实 Bubble 三项失败；正式集成候选必须重新跑全套，focused 结果不覆盖整个套件                 |
+| 跨浏览器     | 同一完整候选 WebKit 为 77 passed、5 failed、2 opt-in skipped；Shiki 两项旧失败已关闭，剩余 Bubble 三项及缺基线的两项截图测试                              | 三张 WebKit PNG 及 Linux 两浏览器基线均须建立并评审，正式集成后复验                              |
+| 视觉         | 默认排版已修改，有固定截图和匿名 A/B 材料                                                                                                                 | 收齐三人独立评分；在真实 Bubble 集成后复验，不能只看独立组件                                     |
+| demo         | 独立 Vite 项目已存在且使用源码 alias                                                                                                                      | 集成 worktree 的首页增强验收仍有数学懒加载失败待收口；验证端口与页面身份，再只迁移 demo 专属差异 |
+| 构建消费     | 组件构建及 Vue 3.3.11/3.5.46 strict tarball consumer 通过；已验证 WASM/CSP/加载失败回退；Node/SSR diagnostic 明确记录入口失败                             | 最终 develop 集成包另行复验；Node diagnostic 通过不代表 SSR gate 通过                            |
+| develop      | 有独立合并演练；历史演练解过 13 个冲突并跑过多项验证                                                                                                      | 重新确认上游目标；复核候选 diff 和 Kit CT 类型错误，完成正式集成及最终回归                       |
+| CI           | 已有 Markdown 专用 unit/coverage/types、双 Vue consumer/build、双浏览器 source CT、demo E2E 和手动 Linux 视觉候选 workflow；CT/候选环境已对齐，尚未云执行 | 审核正式 Linux baseline；同 SHA 云执行与必选状态仍待后续授权                                     |
+| 性能/安全    | 有 parser 微基准、chunk 试验和部分安全 CT                                                                                                                 | 补端到端性能预算、资源上限、iframe 外联/消息边界和失败注入                                       |
 
 实施目录固定为 `/Users/song/Work/tiny-robot-markdown-comp`，分支 `feat/markdown-comp`；不为单测、demo 或评审再开同任务 worktree。`/Users/song/Work/tiny-robot-markdown-integration` 是已有 develop 演练，包含大量合并暂存内容及单独的未暂存 demo 修改。禁止整份复制暂存区、直接覆盖同名文件或对该目录执行无差别暂存/清理。需要复用其结果时，先记录源/目标 commit、staged/unstaged/untracked 清单，按目标文件当前版本逐项应用差异，验证后再决定是否清理源改动。
 
@@ -651,16 +651,16 @@ git diff --check
 
 ### 发布阻断项与完成清单
 
-| 门禁              | 必须满足                                                                                                         | 当前状态                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| G0 范围/可复现    | 支持矩阵、依赖快照、原文/预览信任边界、性能预算、服务身份冻结                                                    | 待执行                                           |
-| G1 单元/功能      | U/C/I 适用用例通过；修复有回归；新增逻辑覆盖率达标；整体覆盖率达到目标，或对既有缺口有已批准且不下降的分阶段计划 | 有历史基线，覆盖率入口、测量基线及最终验收待执行 |
-| G2 安全           | SEC 全部适用路径通过，预览权限/外联策略明确，无可达未处置高风险缺陷                                              | 待专项审查与执行                                 |
-| G3 UI/无障碍      | 设计表、固定截图、真实 Bubble 几何、键盘/读屏、三人盲评完成                                                      | 自动化有部分基线，人工评审待完成                 |
-| G4 性能           | 冻结预算后，支持规模内延迟/体积/资源/稳定性达标                                                                  | 待端到端量测与预算确认                           |
-| G5 检视/兼容/集成 | 独立检视结案；develop 集成、WebKit 差异、Vue peer 和 CT 类型问题收口                                             | 待执行                                           |
-| G6 CI/产物        | 所有必选 jobs 对同一 SHA 通过，tarball 安装/生产运行和懒加载成立                                                 | 原分支有历史证据，最终候选待执行                 |
-| G7 业务/发布      | 实际业务试用、文档迁移、已知限制和回退材料完整                                                                   | 待执行                                           |
+| 门禁              | 必须满足                                                                                                         | 当前状态                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| G0 范围/可复现    | 支持矩阵、依赖快照、原文/预览信任边界、性能预算、服务身份冻结                                                    | 待执行                                                                                      |
+| G1 单元/功能      | U/C/I 适用用例通过；修复有回归；新增逻辑覆盖率达标；整体覆盖率达到目标，或对既有缺口有已批准且不下降的分阶段计划 | 138 unit 与八文件逐文件 gate 已通过；真实 Bubble 失败、其他逻辑覆盖范围和最终全套验收未关闭 |
+| G2 安全           | SEC 全部适用路径通过，预览权限/外联策略明确，无可达未处置高风险缺陷                                              | 待专项审查与执行                                                                            |
+| G3 UI/无障碍      | 设计表、固定截图、真实 Bubble 几何、键盘/读屏、三人盲评完成                                                      | 自动化有部分基线，人工评审待完成                                                            |
+| G4 性能           | 冻结预算后，支持规模内延迟/体积/资源/稳定性达标                                                                  | 待端到端量测与预算确认                                                                      |
+| G5 检视/兼容/集成 | 独立检视结案；develop 集成、WebKit 差异、Vue peer 和 CT 类型问题收口                                             | Vue 3.3/3.5 strict consumer、Shiki WebKit 已通过；正式集成、Bubble 与最终检视未关闭         |
+| G6 CI/产物        | 所有必选 jobs 对同一 SHA 通过，tarball 安装/生产运行和懒加载成立                                                 | 本地组件构建/双 Vue 消费已通过；CI 未云执行，正式截图基线和最终集成候选待验收               |
+| G7 业务/发布      | 实际业务试用、文档迁移、已知限制和回退材料完整                                                                   | 待执行                                                                                      |
 
 只有 G0–G7 完成，才能将本路线写为“可建议正式发布”。不以通过率、测试总数或完成百分比替代门禁；一个必选安全或兼容项失败就不能宣布就绪。对不准备交付的可选能力，可正式收窄导出/文档与支持矩阵，并验证安全回退后重新验收；不得继续承诺完整功能却把已知失败记为可忽略。
 
@@ -669,8 +669,8 @@ git diff --check
 | 阶段 | 状态     | 下一步                                                                                                                                                      |
 | ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                       |
-| R1   | 部分完成 | 七个高风险文件已有逐文件 95/90 核心 coverage gate；125 项 unit 通过，当前显式 scope 为 97.90/94.79/98.96%；KaTeX/clipboard 生命周期已有 unit；整体未结案    |
-| R2   | 进行中   | R2a parser、R2b highlight reject、R2c KaTeX 和 R2d clipboard 生命周期已验收；继续覆盖组件/集成异常和多实例场景                                              |
+| R1   | 部分完成 | 八个高风险文件已有逐文件 95/90 核心 coverage gate；138 项 unit 通过，当前显式 scope 为 98.15/95.20/97.24%；高亮单文件90/85 gate通过；整体未结案             |
+| R2   | 进行中   | parser/highlight reject、KaTeX/clipboard 生命周期及 Mermaid 主题配置串扰已验收；继续覆盖组件/集成异常和多实例资源场景                                       |
 | R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过         |
 | R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                       |
 | R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待         |
@@ -825,6 +825,21 @@ git diff --check
 - 此原型采用 `shiki/wasm` 内联运行时，不产生单独 WASM 请求；安装包 `onig.wasm` 为 `466610` bytes，内联模块 gzip 约 `231226` bytes。完整 CT fixture chunk 约 `1213.4 KB / 339 KB gzip`，包含 Shiki core/语言/主题/两引擎，不能称为组件或 WASM 的实际增量。两个浏览器单次四渲染约 115/140ms，仅为本机诊断样本，不是 SLO。
 - 下一步在生产候选评估仅显式 transformer 路径使用官方 WASM 的资源增量、加载失败回退、缓存/流式以及 CSP；现有原型未设置 CSP，不据此宣布 restrictive CSP 通过。只在这些门槛通过后决定是否接入；当前生产 WebKit notation 两项失败仍保留，R6/R7 未通过。
 
+### R6f 记录（2026-11-29）：Shiki 生产路径与真实消费者异常回退
+
+- 普通 Shiki block 保持 JavaScript ES2018 引擎，仅显式 `enableTransformer: true` 选择独立的官方 Oniguruma singleton 与动态 `shiki/wasm`。默认 Highlight.js、transformer 默认关闭、公共 API、语言/主题白名单和复制原文保持原契约；没有引入 UA 分支或自写 notation 正则。既有异步 request guard 继续处理主题/引擎/原文变化与卸载失效。
+- 新增 10 项高亮 unit，核对 ES2018、官方 v3 参数、并发 singleton、引擎/transformer/主题缓存隔离、未知语言、按需 loader 的真实 grammar/主题及 Highlight.js alias 函数 identity、引擎拒绝与缓存淘汰。未用“创建 highlighter 时加载所有模块”的 mock 追高覆盖率。`highlight.ts` 新增单文件 `90/85` gate，主 Agent 独立复跑该文件语句/行 **100%**、分支 **97.59%**、函数 **93.33%**；未执行的三个静态语言 loader 函数不声称已覆盖。
+- 主 Agent 独立 source CT：Chromium 与 WebKit 的 code/HTML + phase1 两文件各 **22 passed**，包括 diff/highlight/focus、notation 字符串已知限制、精确复制、异步逆序/拒绝/禁用/卸载。引擎切换解决了旧 WebKit 两项 notation 失败，不消除官方 transformer 对字符串 marker 的误识别；需要原样显示时仍须关闭 transformer。
+- `scripts/test-package-consumer.mjs` 打包真实组件/SVG tarball、脱离 workspace 严格安装并以 Vite 5.4.21 构建，通过 Rollup `chunk.modules` 映射官方 engine 与 `wasm-inlined`，不依赖文件名猜测或开发 alias。主 Agent 已独立复跑 Vue **3.5.46 / 3.3.11**：普通路径无 WASM 载荷请求；transformer 路径加载载荷并着色；fresh context 的载荷 404/abort 仍显示精确原文且可复制，无未捕获错误/rejection；严格 `script-src 'self'` 得到 `blockedURI=wasm-eval` 并安全降级，增加 `wasm-unsafe-eval` 后 notation 可用。最低 Vue 最终脚本另核对 highlight/focus/diff add/diff remove、marker 移除、复制全文相等与唯一载荷 URL 去重。该证据覆盖 Chromium 生产消费者，不外推全部 CSP/browser 组合。
+- 实际消费者成本：普通 Shiki 引擎模块 `452 + 57167` bytes（分别 gzip `266 + 20181`），另共享 Oniguruma glue `6941` bytes（gzip `2684`）；Shiki 2.5 core 静态引用该辅助模块，不能宣称普通路径完全不请求 Oniguruma 代码。真正的内联 WASM chunk 为 **622336 bytes / 230293 gzip bytes**，普通路径请求数为 **0**，仅显式 transformer 冷上下文加载。这里是本次构建的引擎/载荷成本，未包含 core、语法、主题、transformer 等所有高级功能请求，不能当作整体首次高亮成本或性能 SLO。
+
+### R2e 记录（2026-11-29）：Mermaid 多实例全局配置隔离
+
+- 确定性回归确认：原实现的两个实例交错 `initialize → await parse → render`，后一个深色实例会覆盖前一个浅色实例的全局配置。Mermaid 自身仅为 parse/render 分别排队，不能保护不在内部 queue 中的 `initialize`。
+- 用可恢复 Promise mutex 包围完整 `initialize + parse + render`，等 render resolve/reject 后再进入下一任务。异常仍交由原实例显示错误，不将 reject 改为成功；parse/render 失败均不堵住后续实例。保持 `securityLevel: strict`、`startOnLoad: false` 与原始 id/code，不修改公开 API 或扩大图表能力。
+- 新增 3 项 deferred unit，覆盖并发浅/深主题、parse 拒绝后恢复、render pending 时不得提前初始化下一实例、render 拒绝后恢复及原始 source/id。主 Agent 独立复跑总计 **138 unit passed**；显式 unit scope 语句/行 **98.15%**、分支 **95.20%**、函数 **97.24%**，`renderMermaid.ts` 四项 **100%**。该文件进入核心逐文件 `95/90` gate；八文件 gate 通过（核心 scope 汇总 `97.74/93.53/100%`）。这些百分比不代表整个 Markdown 目录覆盖率。
+- Chromium/WebKit rich media CT 各 **6 passed**；组件与测试类型检查、组件构建通过。独立 demo 的类型检查、生产构建与 E2E **2 passed** 已复跑；demo 手动 vendor chunk 会合并 Shiki 模块，不能用于证明消费者懒加载。mutex 只保护 TinyRobot 的调用，无法隔离业务自行使用同一 Mermaid singleton 改配置，也不会取消已排队的第三方工作。生命周期/长时间资源测试与依赖安全继续按其他门禁验收，R2/R3 不因此整体结案。
+
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
 - 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建及 packed consumer、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败和 packed consumer 失败都会阻断并保留报告。
@@ -841,6 +856,13 @@ git diff --check
 - 2026-11-28 当前候选（`9e8bf1949`）主 Agent 全量 Chromium CT 为 `84 tests: 79 passed, 3 failed, 2 opt-in skipped`。三项失败均为 R6d 真实 Bubble 内容覆盖与 320/375px 几何；兼容测试已包含在全量发现中，没有用排除/预期失败把 suite 变绿。两版本 strict tarball consumer、components build、类型检查、115 unit 和 coverage 门禁已通过，但不关闭 G5/G6。
 - 同一候选主 Agent 全量 WebKit CT 为 `84 tests: 75 passed, 7 failed, 2 opt-in skipped`：R6d 三项 Bubble、两项 Shiki notation transformer、两项缺失 WebKit baseline 的截图测试。前述“完整套件只剩缺图”的历史结论不适用于本候选；默认关闭 transformer 不等于显式开启的承诺通过。Playwright 缺图时自动生成的三张 WebKit 实际图已移至 `/tmp/tiny-robot-webkit-review-20261128`，未提交为正式基线。
 - 新增只读手动 `.github/workflows/markdown-visual-candidates.yml`，以固定 Ubuntu 24.04/Playwright 1.62.0 容器分别生成 Chromium/WebKit 的三张 Linux phase0 候选图，显式检查三个非空 PNG 并上传候选/报告。主 Agent 静态审阅与 screenshot discovery 通过；本机无 Linux 容器运行时，未执行候选采集或云 workflow。正式 CT 当前仍是非容器 `ubuntu-latest`，环境对齐、候选人工审核与正式基线合入后重跑为待办，不将候选 job 绿色当作视觉或发布验收。
+
+### R7b 记录（2026-11-29）：正式 CT 与视觉候选运行环境对齐
+
+- 本地提交 `3abc0c566` 将正式 Chromium/WebKit CT 与手动视觉候选统一为 `ubuntu-24.04` runner、`mcr.microsoft.com/playwright:v1.62.0-noble` 容器及 `/ms-playwright` 浏览器目录。`CI=true` 保证不使用开发机 Chrome channel；字体与 fontconfig 使用同一容器环境。主 Agent 已独立检视两份 workflow，YAML 解析和 Prettier 检查通过；未安装 actionlint，未执行该工具。
+- Chromium 报告目录统一为 `playwright-report/chromium`，WebKit 为 `.cache/playwright-ct-webkit/report`；手动候选 matrix 按浏览器选择对应报告路径，修正此前 WebKit artifact 与配置不一致的问题。保留严格失败、三个非空 PNG 检查及人工审核要求，正式测试不使用 `--update-snapshots`。
+- 该提交仅完成配置对齐，没有生成或批准 Linux/WebKit 正式基线。本机未执行 Linux 容器或 GitHub workflow；同版本容器 tag 也不代替最终依赖快照、同 SHA 云测试和人工视觉验收。R7/G6 继续进行中。
+- 2026-11-29 主 Agent 独立重跑 Shiki/Mermaid 候选完整 source CT：Chromium **84 tests / 79 passed / 3 failed / 2 opt-in skipped**，WebKit **84 tests / 77 passed / 5 failed / 2 opt-in skipped**。Chromium 三项均为真实 Bubble 内容所有权和 320/375px 几何；WebKit 同三项加两项缺正式 baseline 的截图测试，旧 Shiki 两项失败已关闭。三张自动生成的 WebKit actual PNG 移至 `/tmp/tiny-robot-mermaid-shiki-final-webkit-20261129`，未提交或批准为 baseline。此次结果不替代后续 develop 集成候选或云 CI。
 
 ### SEC08 依赖审查初始记录（2026-11-23，未结案）
 

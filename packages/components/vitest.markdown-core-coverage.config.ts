@@ -16,6 +16,7 @@ export default defineConfig({
         'src/markdown/parser/markdownItAdapter.ts',
         'src/markdown/utils/url.ts',
         'src/markdown/composables/useClipboardState.ts',
+        'src/markdown/components/mermaid/renderMermaid.ts',
       ],
       exclude: ['**/*.d.ts'],
       thresholds: {

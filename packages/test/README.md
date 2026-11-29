@@ -108,7 +108,7 @@ pnpm exec playwright test -c playwright-ct.webkit.config.ts
 pnpm exec playwright show-report .cache/playwright-ct-webkit/report
 ```
 
-在 WebKit 26.5 + Playwright 1.62.0 下，`tr-markdown-code-html.spec.ts` 当前预期为 7 项通过、1 项失败：失败只发生在 Shiki full code transformer 的 `.shiki .line.diff.add` 断言。代码仍然正确渲染，但 `[!code ++]` 作为普通注释保留；Chromium 的同一用例通过。Shiki 2.5 的原生 JavaScript regex engine 在独立语料中可转换该标记，因而现有证据只定位到 WebKit 与 Shiki notation transformer 的组合差异，不能据此修改组件行为或将失败静默掉。键盘横向滚动用例应继续通过。
+普通 Shiki 使用 JavaScript ES2018 引擎；显式开启 `enableTransformer` 的 block 路径按需加载官方 Oniguruma/WASM 引擎，以处理 WebKit JS 引擎拆分 notation 注释 token 的差异。`tr-markdown-code-html.spec.ts` 保留 diff/highlight/focus、源码复制及关闭 transformer 时的原文断言；`tr-markdown-phase1.spec.ts` 保留异步逆序、reject、disable 与卸载失效回归。两文件在 2026-11-28 的 WebKit 生产候选 source CT 共 22 项通过。该结果不包含全套 Bubble 或视觉验收；完整套件结果以路线图最新候选记录为准。严格 CSP 下的 WASM 行为及真实产物验证由 `scripts/test-package-consumer.mjs` 单独负责，源码 CT 通过不能替代消费者证据。
 
 ### CI 浏览器运行时与视觉候选
 

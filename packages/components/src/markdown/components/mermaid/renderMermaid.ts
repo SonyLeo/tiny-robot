@@ -10,6 +10,7 @@ export interface RenderMermaidOptions {
 }
 
 let mermaidModulePromise: Promise<MermaidModule['default']> | null = null
+let renderQueue = Promise.resolve()
 
 const getMermaid = async () => {
   if (!mermaidModulePromise) {
@@ -29,8 +30,18 @@ const createMermaidConfig = (colorMode: 'light' | 'dark'): MermaidConfig => {
 }
 
 export const renderMermaid = async (options: RenderMermaidOptions): Promise<RenderResult> => {
-  const mermaid = await getMermaid()
-  mermaid.initialize(createMermaidConfig(options.colorMode))
-  await mermaid.parse(options.code, { suppressErrors: false })
-  return mermaid.render(options.id, options.code)
+  const render = renderQueue.then(async () => {
+    const mermaid = await getMermaid()
+    // Mermaid's parse/render queue does not cover the global initialize call.
+    mermaid.initialize(createMermaidConfig(options.colorMode))
+    await mermaid.parse(options.code, { suppressErrors: false })
+    return mermaid.render(options.id, options.code)
+  })
+
+  renderQueue = render.then(
+    () => undefined,
+    () => undefined,
+  )
+
+  return render
 }

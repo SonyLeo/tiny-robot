@@ -2,7 +2,9 @@ import type { TrMarkdownCodeHighlightEngine } from '../index.type'
 import { getCodeLanguageMeta, normalizeCodeLanguage } from './code'
 
 type HighlightCoreModule = typeof import('highlight.js/lib/core')
+type ShikiCoreModule = typeof import('shiki/core')
 type ShikiTransformersModule = typeof import('@shikijs/transformers')
+type ShikiRegexEngine = import('shiki/core').RegexEngine
 type ShikiTheme = 'github-dark' | 'github-light'
 type ShikiCodeToHtml = (
   code: string,
@@ -22,7 +24,8 @@ export interface HighlightCodeOptions {
 }
 
 let highlightCorePromise: Promise<HighlightCoreModule> | null = null
-let shikiCodeToHtmlPromise: Promise<ShikiCodeToHtml> | null = null
+let shikiJavaScriptCodeToHtmlPromise: Promise<ShikiCodeToHtml> | null = null
+let shikiOnigurumaCodeToHtmlPromise: Promise<ShikiCodeToHtml> | null = null
 let shikiTransformersPromise: Promise<ShikiTransformersModule> | null = null
 
 const highlightCache = new Map<string, Promise<string | null>>()
@@ -99,27 +102,46 @@ const getHighlightCore = async () => {
   return highlightCorePromise
 }
 
-const getShikiCodeToHtml = async () => {
-  if (!shikiCodeToHtmlPromise) {
-    shikiCodeToHtmlPromise = (async () => {
-      const shiki = await import('shiki/core')
-      const { createJavaScriptRegexEngine } = await import('shiki/engine/javascript')
+const createShikiCodeToHtml = (shiki: ShikiCoreModule, engine: () => Promise<ShikiRegexEngine>) => {
+  const createHighlighter = shiki.createdBundledHighlighter({
+    langs: shikiLanguageModules,
+    themes: shikiThemeModules,
+    engine,
+  })
 
-      const createHighlighter = shiki.createdBundledHighlighter({
-        langs: shikiLanguageModules,
-        themes: shikiThemeModules,
-        // Use the explicitly tested ES2018 regex target. It fixes the earlier
-        // `auto` mismatch in isolated output, while WebKit notation coverage
-        // remains an upstream Shiki 2.5 limitation (see the focused CT).
-        engine: () => createJavaScriptRegexEngine({ target: 'ES2018' }),
-      })
+  const { codeToHtml } = shiki.createSingletonShorthands(createHighlighter)
+  return codeToHtml as ShikiCodeToHtml
+}
 
-      const { codeToHtml } = shiki.createSingletonShorthands(createHighlighter)
-      return codeToHtml as ShikiCodeToHtml
+const getShikiJavaScriptCodeToHtml = async () => {
+  if (!shikiJavaScriptCodeToHtmlPromise) {
+    shikiJavaScriptCodeToHtmlPromise = (async () => {
+      const [shiki, { createJavaScriptRegexEngine }] = await Promise.all([
+        import('shiki/core'),
+        import('shiki/engine/javascript'),
+      ])
+
+      return createShikiCodeToHtml(shiki, async () => createJavaScriptRegexEngine({ target: 'ES2018' }))
     })()
   }
 
-  return shikiCodeToHtmlPromise
+  return shikiJavaScriptCodeToHtmlPromise
+}
+
+const getShikiOnigurumaCodeToHtml = async () => {
+  if (!shikiOnigurumaCodeToHtmlPromise) {
+    shikiOnigurumaCodeToHtmlPromise = (async () => {
+      const [shiki, { createOnigurumaEngine }, wasm] = await Promise.all([
+        import('shiki/core'),
+        import('shiki/engine/oniguruma'),
+        import('shiki/wasm'),
+      ])
+
+      return createShikiCodeToHtml(shiki, async () => createOnigurumaEngine(wasm.default))
+    })()
+  }
+
+  return shikiOnigurumaCodeToHtmlPromise
 }
 
 const ensureHighlightJsLanguage = async (language?: string) => {
@@ -161,7 +183,9 @@ const highlightWithShiki = async (code: string, options: HighlightCodeOptions) =
   const { shiki: shikiLanguage } = getCodeLanguageMeta(options.language)
   const normalizedLanguage = shikiLanguage && supportedShikiLanguages.has(shikiLanguage) ? shikiLanguage : 'text'
   const theme: ShikiTheme = options.colorMode === 'dark' ? 'github-dark' : 'github-light'
-  const codeToHtml = await getShikiCodeToHtml()
+  const codeToHtml = options.enableTransformer
+    ? await getShikiOnigurumaCodeToHtml()
+    : await getShikiJavaScriptCodeToHtml()
   const transformerOptions = {
     matchAlgorithm: 'v3' as const,
   }

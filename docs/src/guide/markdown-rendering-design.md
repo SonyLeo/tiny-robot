@@ -80,6 +80,10 @@ animated 模式在解析稳定内容后继续经过 block diff、reveal queue、
 
 普通代码高亮通过引擎接口独立于 Markdown parser。当前默认 Highlight.js，可选 Shiki，语言/主题按需加载。Highlight.js 补齐了 Python、SQL 和 YAML；Shiki 仍按自己的白名单工作。未知语言以纯文本显示。新代码等待着色时立即显示原文；同一源码等待主题或引擎变化时可继续显示原有高亮。只有最新请求能更新展示，禁用和卸载使等待中的请求失效。语言覆盖、主题、token engine、代码块容器和工具栏是不同变量。
 
+Shiki 的普通 block 路径使用 JavaScript ES2018 regex engine；显式 `enableTransformer: true` 时选择官方 Oniguruma engine 并按需加载 `shiki/wasm`，两种引擎的 singleton 分开维护。Shiki 2.5 core 本身静态引用 Oniguruma 辅助代码，普通 Shiki 的消费者构建可能加载该共享辅助 chunk；按需门禁针对真正的 `wasm-inlined` 载荷，不能把辅助代码请求误报为 WASM 已编译。Oniguruma 路径用于避免 WebKit 将 notation 行尾注释拆分成多个 token，导致官方 v3 transformer 无法消费 marker 的问题。默认引擎仍是 Highlight.js，transformer 默认关闭。官方 transformer 会将字符串中类似注释的 `[!code ...]` 也解释为 notation；需要显示完整字面量时保持关闭，复制始终读取原始源码。
+
+官方内联 WASM 模块作为异步 JavaScript chunk 下载并在浏览器编译，不会产生单独 `.wasm` 请求；不能仅用“没有 WASM 请求”判断能力未加载。严格 `script-src` 下，WASM 编译需要宿主 CSP 明确允许（例如 `wasm-unsafe-eval`）；组件不修改宿主策略，加载或编译失败沿用精确原文回退。资源图、CSP 拒绝与允许场景均须在真实 tarball 消费者验证，不能由开发服务或隔离原型推断。额外体积只在显式 transformer 场景产生，实际增量以消费者构建记录为准。
+
 先比较现有 Highlight.js 主题、调优后的 Highlight.js 与现有 Shiki 路径；同容器、同字体、同代码、同主题背景评估可读性，再量测首次文本可见、完成着色时间和实际消费构建的异步 chunk。只有产品明确要求生成过程中高亮增长中的代码块，才评估 `@shikijs/stream` 的 token recall 协议；它不处理整篇 Markdown 流式状态。
 
 代码节点按交互分型：短代码/snippet、普通多行代码、完整交互代码块、Mermaid、HTML document preview。普通块默认提供合理的语言标识和复制能力；高级交互不得令短代码产生不必要的大面板。生成中的未闭合代码块先按 plain tail 展示、完成后高亮是当前可接受基线；若体验验证需要连续高亮，再独立试验流式 token renderer。
@@ -105,6 +109,8 @@ Markdown 的视觉基线属于产品契约，不是下游项目的自由拼装�
 - URL 协议对 links、images、audio/video、补全产生的临时链接分别验证；未知或危险协议按文本/禁用链接降级。
 - KaTeX `trust` 不因内容渲染失败而打开；资源限制保持明确。Mermaid 保持安全模式，不为解决图表兼容问题放宽 security level。
 - 安全语料是任何 renderer/预处理候选的一票否决门禁。
+
+Mermaid 使用模块级共享运行时，`initialize` 会修改全局配置。组件将每次 `initialize → parse → render` 作为完整临界区串行执行，等待 render 完成后才初始化下一实例；Mermaid 自身只对 parse/render 单次调用排队，不能保护两次调用之间的配置。当前任务的异常继续传播给实例错误态，队列在 resolve/reject 后均释放。该隔离只覆盖 TinyRobot 自有调用；业务直接调用同一 Mermaid singleton 修改配置仍属于受信扩展边界。实例卸载和旧结果丢弃继续由组件 revision 负责，排队不代表可中止已开始的第三方同步工作。
 
 ## 公共 API 边界
 

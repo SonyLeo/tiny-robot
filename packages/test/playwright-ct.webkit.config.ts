@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/experimental-ct-vue'
 import baseConfig from './playwright-ct.config'
 
-// Opt-in WebKit lane. WebKit 26.5 currently leaves Shiki's `[!code ++]` marker
-// as a comment in the full-code transformer case; keep this discrepancy visible.
+// Opt-in WebKit lane for browser-specific Markdown rendering coverage.
 const webkitArtifactsDir = '.cache/playwright-ct-webkit'
 
 export default defineConfig({
