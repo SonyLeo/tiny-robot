@@ -1037,3 +1037,10 @@ Fixtures/测试：
 - 最终元数据 helper 已由主 Agent 使用保存后重放的真实 consumer 独立执行；直接 KaTeX 0.18.2、Mermaid 11.16.1→KaTeX 0.16.47 均被正确记录。import-only/type-only 包区分 entryResolved 和 metadataResolved，不把没有 require 入口误判为未安装。peer licenses 已记录；khroma 的安装 manifest 缺少 license 字段，保留 unknown，仍需核实 license 文件，不能外推全依赖许可证审查已完成。模拟缺依赖/consumer 失败也实际产生 evidence-failed 和原始错误。
 - 脱敏范围：registry 仅保留 origin，诊断和 module audit 删除 workspace/consumer/pack/home 绝对路径，主 Agent 检查最终 JSON 未保留本机用户名或临时路径前缀；不会读取凭据配置。证据只保存本机临时目录，未提交 lockfile/tarball 或改变全仓依赖策略。
 - 限制：该快照证明一份实际产物和一次安装结果，不保证未来 unlocked 安装、其他 registry、其他 peer 版本或其他 bundler 相同。暂不接云 workflow，不关闭 R0/G0 或 R7/G6；同 SHA 最终候选、可复现依赖策略、完整许可证/安全处置与正式截图基线仍待。
+
+#### R5d 页面内部 marker 与 RAF 诊断（2026-11-29）
+
+- 新增 `TINY_ROBOT_MARKDOWN_RENDER_TIMING=1` 的独立 opt-in spec，使用与 R5c rewrite 完全一致的 10059 字符输入；2 warmup + 5 measured，只作瓶颈判别。MutationObserver 以 root.textContent 检查 marker，先记时间再采 DOM；下一 RAF callback 用 performance.now 单独采样，并保留 callback timestamp；locator 时点独立记录。先前独立 fixture 因 marker 前双换行只观察到小尾部 DOM，已撤回，不能用于解释 R5c。
+- 主 Agent 独立 Chromium/WebKit 均 1 passed。两者在 marker 第一次出现时均有 9691 元素节点、9501 grapheme span，finalized 后降到 190 元素。Chromium 五个 measured 样本：内部 marker 约 15.6–16.7ms，update API 188–220ms，marker 后下一 RAF 49–70ms，locator 434–484ms。WebKit：内部 marker 14–15ms，update API 1555–1607ms，marker 后下一 RAF 1558–1719ms，locator 3034–3174ms。保留 raw 数据和异步 marker/finalized 截图，主 Agent 已查看 WebKit finalized 图。
+- 结论：不能把 locator 的 3 秒全部作为正文第一次进入 DOM 的延迟；内部 marker 很早出现。但 WebKit 下一 RAF 仍推迟约 1.6 秒，update API 也有类似等待，大量动画 span 的浏览器工作值得优先归因和优化。探针包含 DOM 计数及最多 8 个 getComputedStyle opacity 读取，会扰动 style/layout；当前尚无调用栈 trace，不能宣布单个函数已被证明为唯一瓶颈，也不将此诊断作为 SLO。
+- 下一实现候选：仅在当前文字节点内部将已完成动画的连续 grapheme 合并为文本/少量分段节点，为实际新插入或仍 fading 的区间保留 span；保留 block/inline 语义边界、已有 birth 时序、append 不重播、rewrite patch/reset、emoji/grapheme、选择/复制及 reduced motion 行为。先形成数据结构与回归，再做同语料双浏览器前后对照，不能直接关闭动画、更改 preset 或删功能来使性能测试通过。
