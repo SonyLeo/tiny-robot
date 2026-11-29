@@ -670,10 +670,10 @@ git diff --check
 | ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                       |
 | R1   | 部分完成 | 核心逐文件 95/90 gate、队列/profiler 95/90 gate 和高亮 90/85 gate 通过；156 项 unit 通过；显式 scope 行/分支/函数为 98.19/94.66/97.74%；整体未结案          |
-| R2   | 进行中   | parser/highlight reject、KaTeX/clipboard/队列生命周期及 Mermaid 配置隔离已验收；四实例隔离/卸载重挂双浏览器通过；长期资源与集成仍待                         |
+| R2   | 进行中   | parser/highlight reject、KaTeX/clipboard/队列生命周期及 Mermaid 配置隔离已验收；四实例隔离/卸载重挂与10分钟长跑双浏览器通过；GC后资源趋势与集成仍待         |
 | R3   | 进行中   | 直接 KaTeX 已升至 0.18.2；Mermaid core 当前动态解析传递 KaTeX 0.16.47，需评估修复版本替换；meta refresh/用户导航与依赖安全仍未结案，SEC04/G2 未通过         |
 | R4   | 进行中   | axe 浅/深主题、交互命名、公式和错误态及私有颜色覆盖双浏览器通过；真实 Bubble/LobeUI 同语料运行态校准、读屏/缩放人工走查及三人盲评尚待                       |
-| R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待         |
+| R5   | 进行中   | profiler有限窗口与双浏览器10分钟长跑通过；basic/animated分段诊断执行中；SLO、稳定runner及GC后资源趋势仍待                                                   |
 | R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成 |
 | R7   | 进行中   | 历史 Chromium 全套 79 passed/3 Bubble failures/2 opt-in skipped；新增用例后最终全套待复跑；云 runner、正式截图基线与最终集成候选仍待                        |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                          |
@@ -997,5 +997,13 @@ Fixtures/测试：
 
 - 代码检视发现 `trackedBlockKeys` 在长期 session 中保存所有历史 key，`maxEvents: Infinity` 也会使内部事件数组失去有限上限。新增归一化将 maxEvents 的有限值向下取整并钳制在 8–256，非有限值回退默认 48；resolver 和直接 creator 都走同一处理。内部事件 buffer 最多 256，公开 timeline 仍最多展示 48，不能仅凭 timeline 长度证明内部 buffer 上限。
 - block key 使用最近 256 个 distinct key 的有界窗口，重复 key 刷新位置；`trackedBlockCount` 因此不再表示整个会话历史块总数。现有消费者用于诊断展示，不用于内容渲染；累计 event/commit 计数不因窗口淘汰丢失。`reset()` 清空窗口和累计状态；关闭采样暂停记录，重新启用保留既有 session。已同步公开类型注释、API/设计文档与诊断面板文案。
-- 9 项新增 unit 通过公开 recorder 保护归一化、真实 timeline 收窄后的最近条目和累计计数、重复 key/资源上限、响应配置、reset、实例隔离、禁用全部 recorder、parse/diff/frame/FPS/root/block/token 聚合及 Date fallback。主 Agent 独立全 unit coverage：12 文件、156 passed；profiler 行/语句 99.14%、分支 95.62%、函数 100%，已纳入明确 include 和单文件 95/90 gate；当前总显式 scope 行/语句 98.19%、分支 94.66%、函数 97.74%。既有核心 gate 保持通过，未降低阈值或通过排除代码达标。
+- 9 项新增 unit 通过公开 recorder 保护归一化、真实 timeline 收窄后的最近条目和累计计数、重复 key/资源上限、响应配置、reset、实例隔离、禁用全部 recorder、parse/diff/frame/FPS/root/block/token 聚合及 Date fallback。主 Agent 独立全 unit coverage：12 文件、156 passed；profiler 行/语句 99.13%、分支 95.62%、函数 100%，已纳入明确 include 和单文件 95/90 gate；当前总显式 scope 行/语句 98.19%、分支 94.66%、函数 97.74%。既有核心 gate 保持通过，未降低阈值或通过排除代码达标。
 - 主 Agent 已完成组件 type-check、组件 production build 和 Vue 3.5.46 fresh packed consumer；来源码持续运行 CT 另按 P05 记录，不能将本项有界窗口结论写成整体无内存泄漏。最终全套、稳定设备/SLO、监听器/观察器与 GC 后内存趋势仍须按 R5 继续验收。
+
+### R5c 记录（2026-11-29）：多实例持续运行与分段诊断
+
+- 新增长跑入口：`TINY_ROBOT_MARKDOWN_SOAK=1 pnpm -F tiny-robot-test exec playwright test -c playwright-ct.config.ts --workers=1 --reporter=json src/markdown-ct/tr-markdown-soak.spec.ts`。WebKit 使用 `playwright-ct.webkit.config.ts`，两条 lane 顺序执行；未设置精确值 `1` 时默认跳过，常规 CT 不隐式增加 10 分钟。
+- 固定 seed `0x5eed`，4 个独立 animated 实例，每轮 2–5 次真实 prefix 更新、定期 rewrite/finalize；至少 100 轮且真实持续至少 10 分钟。alpha 使用同一组件 key 保持整个 session，其余实例每 25 轮重挂；最后检查所有实例 finalized/pending=0，并与对应 static 的文本及语义 DOM 对比（保留链接 href、有序列表、表格对齐等）。输入最长 12K 是 fixture 支持范围，不外推到任意文档规模。
+- Chromium 主 Agent 首轮真实执行 **1 passed（10.1 分钟）**；该轮使用 line reporter 的 body attachment 未生成独立 JSON，保留通过结果，但不填写未读取到的交互/资源最大值。随后仅修正报告保存方式：先在 `testInfo.outputPath` 写 JSON 再 path attach，不修改测试时长或交互逻辑。WebKit 主 Agent 随后完整执行 **1 passed（10.0 分钟；总命令约 10.05 分钟）**，raw report 已实际落盘并复核：600154ms、566 轮交互、1944 次真实更新、330 次 rewrite、566 次 finalize、22 轮部分实例重挂；pageErrors 为空，最大 DOM 节点 160、source 2451 字符、tracked keys 103、timeline 48。这里实际 source 最高约 2.5K，12K 只是防止 fixture 无界增长的上限，不能写成已验证 12K 长跑。WebKit 不支持本报告的 heap API/GC，相关值为 null。
+- 报告记录 source 长度、DOM text 长度、DOM 数、累计事件、timeline、tracked keys/当前块数、pageerror 和浏览器可用 heap 信息。timeline 必须有界；DOM 数只作为趋势观测，不作为内存预算。未 monkey-patch 框架 timer/RAF/listener，不把全局计数误认为本组件资源；本次不能关闭 GC 后内存趋势、所有监听器/观察器或完整 P05 门禁。队列 timeout 清理由 R2f 独立 fake-clock 回归保护。
+- 下一项定向诊断：以完全相同的 2K→10K append/rewrite 语料比较 basic/animated，从已 settled 的 initial 状态开始，分别记录 update→marker、marker→deactivate API 完成、deactivate API 完成→finalized；两个时点保留 profiler。每场景 2 warmup + 20 measured，Long Task 仅保留完整 entry 列表并标注分段重叠，跨界任务不可重复相加；不支持 API 的浏览器使用 null。各段 p95 必须直接由各段原始样本计算，不能相减两个 p95。该 probe 待主 Agent 实际执行，不作为现有性能改善结论。
