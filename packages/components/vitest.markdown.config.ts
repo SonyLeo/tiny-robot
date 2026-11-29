@@ -21,6 +21,7 @@ export default defineConfig({
         'src/markdown/stream/useMarkdownSmoother.ts',
         'src/markdown/stream/useMarkdownStreamState.ts',
         'src/markdown/stream/useStreamRevealQueue.ts',
+        'src/markdown/stream/streamProfiler.ts',
         'src/markdown/parser/markdownItAdapter.ts',
         'src/markdown/utils/url.ts',
         'src/markdown/utils/highlight.ts',
@@ -42,6 +43,12 @@ export default defineConfig({
           functions: 90,
           statements: 90,
           branches: 85,
+        },
+        'src/markdown/stream/streamProfiler.ts': {
+          lines: 95,
+          functions: 95,
+          statements: 95,
+          branches: 90,
         },
         'src/markdown/stream/useStreamRevealQueue.ts': {
           lines: 95,

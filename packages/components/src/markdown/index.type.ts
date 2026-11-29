@@ -122,6 +122,7 @@ export type TrMarkdownStreamingPreset = 'balanced' | 'realtime' | 'silky'
 export interface TrMarkdownStreamingProfilerConfig {
   enabled?: boolean
   label?: string
+  /** Maximum retained diagnostic events; defaults to 48, finite values are floored and clamped to 8–256, nonfinite values use 48; the snapshot timeline shows at most 48. */
   maxEvents?: number
 }
 

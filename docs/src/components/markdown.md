@@ -56,6 +56,10 @@ outline: [1, 3]
 
 直接安装组件包时，项目需满足组件包声明的 Vue `^3.3.11`、`markdown-it ^14.1.0` 和 `dompurify ^3.3.1` peer 依赖，并在应用入口引入 `@opentiny/tiny-robot/dist/style.css`。普通 Markdown 的原始 HTML 默认关闭；`features.htmlPreview` 单独控制 fenced HTML 的沙箱预览。
 
+## 流式诊断
+
+`streaming.profile` 用于开发诊断，可设为 `true`，或传入 `{ enabled: true, label: 'answer', maxEvents: 48 }`。`maxEvents` 默认 48，有限值向下取整并限制在 8–256；`NaN`、无穷值等回退默认值。根节点诊断快照的 `timeline` 最多展示最近 48 项，事件和 commit 计数继续累积。`trackedBlockCount` 是最近最多 256 个不同 block key 的窗口数量，不是页面现存块数，也不是会话历史块总量。诊断字段不作为业务逻辑依赖。
+
 ## Node 与 SSR 边界
 
 `TrMarkdown` 当前按客户端组件使用。组件包没有 SSR 支持承诺；应用使用 SSR、预渲染或 Node 原生 ESM 导入时，应在客户端入口动态加载并挂载 Markdown 组件，避免在服务端模块图中直接导入它。浏览器中的 Vite 消费检查不等于 Node 原生导入或 hydration 通过。

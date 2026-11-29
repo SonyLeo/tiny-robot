@@ -133,6 +133,7 @@ Mermaid 数学依赖与第一方公式依赖分别验收：`11.16.1` 默认 core
 - 先区分核心路径和按需高级功能；Mermaid、KaTeX、Shiki、Highlight.js 子语言等不得无意进入不需要它们的初始 chunk。
 - 每个高级功能核对源码 dynamic import、Vite/Rollup external 和最终 consumer build，不能仅依据源码里有 `import()` 就宣称发布包已按需。
 - 解析性能通过 parse count、单次耗时、输入长度及节点数记录；生产逻辑不依赖 profiler telemetry。
+- profiler 使用有界诊断窗口：`maxEvents` 默认 48，有限值向下取整并限制在 8–256，非有限值回退 48；快照 `timeline` 最多展示最近 48 项。`trackedBlockCount` 记录最近最多 256 个不同 block key 的窗口数量，不再表示整个会话的历史 distinct 总量；重复 key 刷新近期位置。event/commit 等累积计数仍按当前 session 统计，`reset()` 清空记录并开启新 session。关闭 profile 暂停采样，重新启用沿用已有 session；快照表示最后一次采样状态，不能用其 `enabled` 推断当前配置。
 - 对更新频率高的场景，分别量测 parser、highlight、DOM patch 和动画调度，定位瓶颈后再缓存/节流。
 - 上游包体积页面、npm unpacked size 不等于 TinyRobot 实际 gzip。选型报告必须注明构建配置、入口和异步 chunk 触发点。
 

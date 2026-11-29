@@ -207,7 +207,7 @@ const profilerMetrics = computed(() => [
     value: `+${props.telemetry.profilerTokenInsertedCount} / =${props.telemetry.profilerTokenPreservedCount}`,
   },
   {
-    label: 'tracked blocks',
+    label: 'recent blocks (≤256)',
     value: props.telemetry.profilerTrackedBlockCount,
   },
 ])

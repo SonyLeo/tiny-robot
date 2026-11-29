@@ -11,13 +11,7 @@ import type {
 export type TrMarkdownStreamProfilerCommitPhase = 'mount' | 'update'
 
 export type TrMarkdownStreamProfilerEventType =
-  | 'input'
-  | 'calculation'
-  | 'queue-transition'
-  | 'animation-frame'
-  | 'token-schedule'
-  | 'root-commit'
-  | 'block-commit'
+  'input' | 'calculation' | 'queue-transition' | 'animation-frame' | 'token-schedule' | 'root-commit' | 'block-commit'
 
 export interface TrMarkdownStreamProfilerOptions {
   enabled?: boolean
@@ -112,6 +106,7 @@ export interface TrMarkdownStreamProfilerSnapshot {
   blockCommitLastMs: number
   blockCommitMaxMs: number
   blockCommitLastState: TrMarkdownStreamBlockState | 'none'
+  /** Number of distinct block keys in the bounded recent 256-key window; this is not a lifetime total. */
   trackedBlockCount: number
   blockCommitMountCount: number
   blockCommitUpdateCount: number
@@ -183,6 +178,9 @@ export interface TrMarkdownStreamProfiler {
 
 const DEFAULT_LABEL = 'tr-markdown-stream'
 const DEFAULT_MAX_EVENTS = 48
+const MIN_MAX_EVENTS = 8
+const MAX_MAX_EVENTS = 256
+const MAX_TRACKED_BLOCK_KEYS = 256
 const SLOW_FRAME_BUDGET_MS = 4
 const TARGET_FPS = 60
 
@@ -278,6 +276,14 @@ const clampFps = (value: number) => {
   return Math.max(0, Math.min(120, value))
 }
 
+const resolveMaxEvents = (value: number | undefined) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_MAX_EVENTS
+  }
+
+  return Math.min(MAX_MAX_EVENTS, Math.max(MIN_MAX_EVENTS, Math.floor(value)))
+}
+
 const formatTimelineLabel = (event: TrMarkdownStreamProfilerEvent) => {
   if (event.type === 'calculation') {
     const group = event.name === 'block-diff' ? 'diff' : 'parse'
@@ -330,7 +336,7 @@ export const resolveTrMarkdownStreamProfilerOptions = (
   return {
     enabled: value.enabled !== false,
     label: value.label || DEFAULT_LABEL,
-    maxEvents: value.maxEvents || DEFAULT_MAX_EVENTS,
+    maxEvents: resolveMaxEvents(value.maxEvents),
   }
 }
 
@@ -370,7 +376,7 @@ export const createTrMarkdownStreamProfiler = (
       id: ++eventId,
       time: getNow(),
     }
-    const maxEvents = Math.max(8, nextOptions.maxEvents || DEFAULT_MAX_EVENTS)
+    const maxEvents = resolveMaxEvents(nextOptions.maxEvents)
     events = [...events, nextEvent].slice(-maxEvents)
     const previous = snapshot.value.enabled ? snapshot.value : createSnapshot(nextOptions, sessionId)
     const next = {
@@ -457,7 +463,14 @@ export const createTrMarkdownStreamProfiler = (
       next.blockCommitMountCount += nextEvent.commitPhase === 'mount' ? 1 : 0
       next.blockCommitUpdateCount += nextEvent.commitPhase === 'update' ? 1 : 0
       if (nextEvent.blockKey) {
+        trackedBlockKeys.delete(nextEvent.blockKey)
         trackedBlockKeys.add(nextEvent.blockKey)
+        if (trackedBlockKeys.size > MAX_TRACKED_BLOCK_KEYS) {
+          const oldestKey = trackedBlockKeys.values().next().value
+          if (oldestKey !== undefined) {
+            trackedBlockKeys.delete(oldestKey)
+          }
+        }
       }
       next.trackedBlockCount = trackedBlockKeys.size
     }
