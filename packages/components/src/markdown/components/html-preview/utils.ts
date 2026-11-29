@@ -39,9 +39,11 @@ const SAFE_SANDBOX_TOKENS = new Set([
 
 /**
  * Keep the public sandbox option useful for non-host capabilities while
- * preserving the opaque origin and denying navigation, dialogs, popups and
- * form submission. Unknown tokens are dropped so a future browser token does
- * not silently widen the preview's authority.
+ * preserving the opaque origin and denying top-level/ancestor navigation,
+ * dialogs, popups and form submission. The sandbox still permits the preview
+ * document to navigate its own iframe browsing context, for example via a
+ * link or meta refresh. Unknown tokens are dropped so a future browser token
+ * does not silently widen the preview's authority.
  */
 export const resolveHtmlPreviewSandbox = (sandbox?: string) => {
   if (sandbox === undefined) return DEFAULT_HTML_PREVIEW_SANDBOX

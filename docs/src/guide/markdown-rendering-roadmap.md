@@ -753,6 +753,19 @@ git diff --check
 - 在现有 Mermaid security spec 增加实际数学回归：先用 `$$E=mc^2$$` 等待 `ready`、SVG、KaTeX 和 MathML 并观察 KaTeX 请求，再受控安装 `Object.prototype.trust=true`，将单反斜杠 `\href{javascript:...}{click}` 和 `\htmlClass{probe}{x}` 放入 Mermaid 数学标签。测试要求两个公式实际渲染、无 script/javascript href/事件属性，宿主 canary 不变，并在 finally 恢复原 descriptor 和事件监听。该前提用于模拟公告条件，不代表普通 Markdown 能自行污染宿主原型。
 - 主 Agent 最终独立 Chromium/WebKit 验证均为 security **7 passed**，与 accessibility **7 passed**、static **6 passed** 合计每浏览器 **20 passed**。此结果只证明当前 fixture 经渲染及最终净化后的行为，不将受影响依赖版本记为已修复。R3/SEC08/G2 继续进行中。
 
+### R3g 记录（2026-11-29）：传递 KaTeX 修复候选与发布约束
+
+- 子代理审计后，主 Agent 独立读取 npm registry 的 Mermaid `11.16.1`、`11.17.2`、`12.2.0`、`12.4.0` manifest。对应 KaTeX 范围分别为 `^0.16.45`、`^0.16.47`、`^0.18.0`、`^0.18.0`。11.x 候选仍在受影响范围；12.2/12.4 虽允许安装安全 patch，也允许 `0.18.0/0.18.1`，不能仅凭本机 fresh install 解析到新 patch 宣称安全下限已成立。
+- 12.2/12.4 均声明 Node `>=22.12.0`，与当前 Markdown workflow 的 Node 20 环境冲突。initialize/parse/render 的公开类型形状相近不足以证明 major 升级兼容；本阶段未更改 manifest、Node 版本或消费方约束，未把直接升级 major 当作已完成修复。
+- 保持 Mermaid 11、external 发布方式和 Node 20 的情况下，未找到可通过普通组件 manifest 将安全 KaTeX 强制传播到所有消费者的方案。根 overrides/packageExtensions 只能约束采用该配置的安装，组件直接依赖或 peer 不能替换 Mermaid 自身的子依赖范围。维护 fork/重打包可以改约束，但会新增上游同步、许可证、分块和消费兼容责任，尚无证据支持立即引入。
+- 后续决策：核实上游安全下限修订及兼容版本；如必须自行修补，先以独立候选证明实际产物和 fresh consumer 的全部可达 KaTeX 路径，再评审维护成本。是否限制数学/图表能力须作为明确产品变化评审，不能悄然删功能使测试变绿。当前依赖风险保留，R3/SEC08/G2 未通过。
+
+### R3h 记录（2026-11-29）：HTML preview 导航边界说明校正
+
+- `resolveHtmlPreviewSandbox` 注释由泛称禁止 navigation 改为禁止 top-level/ancestor navigation，明确 iframe 仍可导航自身（链接、meta refresh 等）。这与已有 SEC04 实测及设计文档保持一致；只修正文案，不改变 sandbox/CSP、公开默认行为或源码复制内容。
+- 当前预览仍不是完整网络隔离。静态化预览、显式启动和交互模式的产品取舍仍待设计；任何后续实现都须保留原始代码的 source/copy/download 保真，并补真实请求级导航回归，不能以字符串正则或 sandbox 属性断言替代网络边界验证。SEC04/G2 继续未通过。
+- 主 Agent 复核静态/交互候选后，将处理链、CSS/SVG 与 auto-height 限制、源码保真和双浏览器请求验收补入设计文档的“受限静态预览候选”。没有采用行为重复的三模式 API，也没有承诺新默认值或实现已完成；下一阶段先冻结可保留静态能力和迁移契约，再由编码代理实施。
+
 ### R3c 记录（2026-11-23）：raw HTML inline 安全边界
 
 - 审计确认 `html-inline` 经 `sanitizeMarkdownHtmlElement` 先用 DOMPurify 过滤标签和属性，再交给 Vue `h` 创建元素；`html-inline-raw` 与 `html-block` 经 `sanitizeMarkdownHtml` 后才进入 `innerHTML`。同时发现被净化器拒绝的 `html-inline` 原先返回 `undefined`，会被 `renderNode` 的通用 fallback 再次按原始 tag 创建；现在返回 Vue comment vnode，阻止 `script`、`iframe`、`object` 被重建。受信 parser adapter 仍被视为扩展边界，但其返回节点也经过内建 raw HTML 净化。

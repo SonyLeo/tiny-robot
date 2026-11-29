@@ -177,6 +177,18 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 - preview 默认高度会归一化为有限整数 `120..1200px`（120px 保证最小可用预览，1200px 避免配置或消息占满页面）；auto-height 消息也受同一上限约束。消息处理校验发送窗口、实例标识、类型和数值；opaque origin 不可单独作为信任依据。卸载后移除监听，伪造消息不得改变其他实例。
 - 宿主净化、KaTeX trust、Mermaid security level、危险 URL、iframe 隔离和敏感内容外联策略均是发布安全边界。不得因渲染失败放宽安全配置。
 
+#### 受限静态预览候选（SEC04，尚未实施）
+
+当前宿主隔离和资源 CSP 无法证明 iframe 零外联，且输入契约将 HTML preview 视为不可信内容。因此保留现状只能作为兼容行为，不能关闭默认受限预览门禁。后续候选应区分“静态派生预览”与“显式交互预览”；若增加公开配置，优先两个具有实际行为差异的模式，避免同时引入行为相同的 `sandboxed` 和 `interactive`。现有 `defaultMode: preview/source` 仍只控制展示页签，不兼任权限开关。本段是候选设计与验收要求，不是已发布 API 或已采纳的默认值变更。
+
+- 静态候选：原文单独保存，使用 DOMParser 和 DOMPurify 的明确 HTML allowlist 生成预览副本；不把未经净化的解析结果挂入宿主文档。预览 iframe 不授予脚本、same-origin、表单、弹窗和导航祖先权限；移除 script、事件属性、meta refresh、base、嵌套浏览上下文、表单行为及 anchor/area 的导航能力。SVG/MathML/foreignObject 默认不纳入，若要开放须有独立策略和请求级验证。资源 URL、CSS 的 url/@import、转义和 data SVG 必须单独验证，不能用简单正则或 DOMPurify 的 HTML 配置宣称 CSS 安全。
+- 静态模式不执行现有 storage shim/auto-height 脚本；先保留受约束的配置高度和局部滚动，再独立验收高度策略。静态内容的排版、颜色和布局应有视觉保留测试；JavaScript 驱动的交互无法原样保留，必须在迁移说明中明确。
+- 交互候选：由调用方显式启用当前 inline script 能力，继续 opaque sandbox/CSP 及宿主隔离，并明确 iframe 自导航属于允许边界。提示或点击确认只用于告知/启动，不能被记为网络隔离措施。自定义 `sandbox` 不得恢复宿主权限，也不得让静态模式重新执行脚本。
+- 源码保真：三种操作 source/copy/download 始终读取原始 fenced body；静态净化、流式临时补全与控制 shell 只进入派生预览。测试保留 CRLF、末尾换行、BOM、特殊字符、未闭合输入、切换页签和流式完成，不将净化文本写回原文。
+- 验收以 Chromium/WebKit 的真实 canary 请求为准：覆盖 meta refresh、anchor/area、脚本 location/assign/replace、表单、CSS URL/import/转义、外部资源、SVG/data SVG、nested frame/object 和重定向。静态受限路径不发生被禁止请求，交互路径保留声明允许行为并继续验证宿主隔离。现有自导航探针继续作为当前兼容行为的证据，不能删除后将缺少探针当成安全通过。
+
+默认权限变更、交互迁移范围、静态允许的 CSS/图片能力及是否引入 CSS 解析依赖须先形成明确决策和 fixture，再实施。组件仍处开发阶段，不能套用“必须保留全部默认行为”跳过该决策；也不能为了让测试通过悄然丢弃 HTML 预览能力。SEC04/G2 保持未通过。
+
 ### 体验与无障碍
 
 - 不额外写业务 CSS，默认、Bubble 和 article 变体即可得到一致的主题与交互。对齐 LobeUI 的可读性、层级、能力和状态完整度；TinyRobot 保留自己的设计 token 与语义。
@@ -204,7 +216,7 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 
 实施时先在独立 demo 复用相同原文，分别采集原生 default、匹配字号的 default、bubble/article 和真实 Bubble；每组记录主题、内容宽度（375/720px）、字体、字号、浏览器与候选 SHA。demo 只控制外层容器，不覆写 Markdown 内部排版。使用正文、标题、嵌套列表、表格、代码及高级块的实际计算样式和边界框定位问题，再修改对应 token 或节点结构。颜色对比度需使用最终合成背景计算，不能从 `color-mix()` 的字符串推断通过。
 
-截图基线必须区分运行平台。当前 phase0 仓库基线是 Darwin Chromium 的三张图，Ubuntu CI 不会把 `*-chromium-darwin.png` 当作 Linux 基线；Playwright 会按项目和平台寻找对应的 `*-chromium-linux.png` 或 `*-webkit-linux.png`。候选图使用独立的手动 workflow 生成：固定 `ubuntu-24.04`，运行在 `mcr.microsoft.com/playwright:v1.62.0-noble`，Node 20、pnpm 9.15.0，Chromium/WebKit 分别复用 `playwright-ct.config.ts` 和 `playwright-ct.webkit.config.ts`。每个浏览器只执行 phase0 的两个截图测试（默认 standalone/Bubble 与 375px Bubble dark），通过 `--update-snapshots` 生成三张 Linux PNG；不顺带执行 phase0 的安全、流式或其他 CT。候选 workflow 在上传前精确检查当前浏览器恰好有三个非空 `*-linux.png`，并上传 PNG 和 HTML/report 产物，测试失败时另上传诊断产物。候选容器目前与正式 `markdown-quality` 的 `ubuntu-latest`、非容器 CT lane 不同，候选不能宣称已经代表正式 gate 环境；正式 lane 的 Ubuntu/Playwright 环境仍需对齐后再复验，或在正式环境重新生成候选。候选仅用于同一 SHA 的人工视觉审核，不是正式发布门禁，也不自动替换 Darwin 或合并 baseline；审核通过并完成正式 lane 对齐后，再合并 Linux baseline，并用同一 SHA 运行正式 Chromium/WebKit workflow。
+截图基线必须区分运行平台。当前 phase0 仓库基线是 Darwin Chromium 的三张图，Ubuntu CI 不会把 `*-chromium-darwin.png` 当作 Linux 基线；Playwright 会按项目和平台寻找对应的 `*-chromium-linux.png` 或 `*-webkit-linux.png`。候选图使用独立的手动 workflow 生成：固定 `ubuntu-24.04`，运行在 `mcr.microsoft.com/playwright:v1.62.0-noble`，Node 20、pnpm 9.15.0，Chromium/WebKit 分别复用 `playwright-ct.config.ts` 和 `playwright-ct.webkit.config.ts`。每个浏览器只执行 phase0 的两个截图测试（默认 standalone/Bubble 与 375px Bubble dark），通过 `--update-snapshots` 生成三张 Linux PNG；不顺带执行 phase0 的安全、流式或其他 CT。候选 workflow 在上传前精确检查当前浏览器恰好有三个非空 `*-linux.png`，并上传 PNG 和 HTML/report 产物，测试失败时另上传诊断产物。R7b 已将正式 `markdown-quality` 的两个 CT lane 与候选的 runner、容器、浏览器目录及报告路径配置对齐；本机尚未运行 Linux 容器或云 job，配置相同不能替代同一依赖快照与 SHA 的运行证据。候选仅用于同一 SHA 的人工视觉审核，不是正式发布门禁，也不自动替换 Darwin 或合并 baseline；审核通过后再合并 Linux baseline，并用同一 SHA 运行正式 Chromium/WebKit workflow。正式门禁不使用 `--update-snapshots`。
 
 当前仅完成源码规则盘点；尚未完成双方运行态同语料截图、完整节点对比度计算、真实 Safari/VoiceOver、200% 缩放与三人视觉评分。R4 保持进行中。
 
