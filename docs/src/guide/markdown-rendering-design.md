@@ -178,9 +178,9 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 - preview 默认高度会归一化为有限整数 `120..1200px`（120px 保证最小可用预览，1200px 避免配置或消息占满页面）；auto-height 消息也受同一上限约束。消息处理校验发送窗口、实例标识、类型和数值；opaque origin 不可单独作为信任依据。卸载后移除监听，伪造消息不得改变其他实例。
 - 宿主净化、KaTeX trust、Mermaid security level、危险 URL、iframe 隔离和敏感内容外联策略均是发布安全边界。不得因渲染失败放宽安全配置。
 
-#### 受限静态预览候选（SEC04，尚未实施）
+#### 受限静态预览设计（SEC04，实施前决策）
 
-当前宿主隔离和资源 CSP 无法证明 iframe 零外联，且输入契约将 HTML preview 视为不可信内容。因此保留现状只能作为兼容行为，不能关闭默认受限预览门禁。后续候选应区分“静态派生预览”与“显式交互预览”；若增加公开配置，优先两个具有实际行为差异的模式，避免同时引入行为相同的 `sandboxed` 和 `interactive`。现有 `defaultMode: preview/source` 仍只控制展示页签，不兼任权限开关。本段是候选设计与验收要求，不是已发布 API 或已采纳的默认值变更。
+当前宿主隔离和资源 CSP 无法证明 iframe 零外联，且输入契约将 HTML preview 视为不可信内容。因此保留现状只能作为兼容行为，不能关闭默认受限预览门禁。后续候选应区分“静态派生预览”与“显式交互预览”；若增加公开配置，优先两个具有实际行为差异的模式，避免同时引入行为相同的 `sandboxed` 和 `interactive`。现有 `defaultMode: preview/source` 仍只控制展示页签，不兼任权限开关。本段记录实施目标；当前源码尚未实现，不能按目标宣称已有安全行为。
 
 - 静态候选：原文单独保存，使用 DOMParser 和 DOMPurify 的明确 HTML allowlist 生成预览副本；不把未经净化的解析结果挂入宿主文档。预览 iframe 不授予脚本、same-origin、表单、弹窗和导航祖先权限；移除 script、事件属性、meta refresh、base、嵌套浏览上下文、表单行为及 anchor/area 的导航能力。SVG/MathML/foreignObject 默认不纳入，若要开放须有独立策略和请求级验证。资源 URL、CSS 的 url/@import、转义和 data SVG 必须单独验证，不能用简单正则或 DOMPurify 的 HTML 配置宣称 CSS 安全。
 - 静态模式不执行现有 storage shim/auto-height 脚本；先保留受约束的配置高度和局部滚动，再独立验收高度策略。静态内容的排版、颜色和布局应有视觉保留测试；JavaScript 驱动的交互无法原样保留，必须在迁移说明中明确。
@@ -188,7 +188,11 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 - 源码保真：三种操作 source/copy/download 始终读取原始 fenced body；静态净化、流式临时补全与控制 shell 只进入派生预览。测试保留 CRLF、末尾换行、BOM、特殊字符、未闭合输入、切换页签和流式完成，不将净化文本写回原文。
 - 验收以 Chromium/WebKit 的真实 canary 请求为准：覆盖 meta refresh、anchor/area、脚本 location/assign/replace、表单、CSS URL/import/转义、外部资源、SVG/data SVG、nested frame/object 和重定向。静态受限路径不发生被禁止请求，交互路径保留声明允许行为并继续验证宿主隔离。现有自导航探针继续作为当前兼容行为的证据，不能删除后将缺少探针当成安全通过。
 
-默认权限变更、交互迁移范围、静态允许的 CSS/图片能力及是否引入 CSS 解析依赖须先形成明确决策和 fixture，再实施。组件仍处开发阶段，不能套用“必须保留全部默认行为”跳过该决策；也不能为了让测试通过悄然丢弃 HTML 预览能力。SEC04/G2 保持未通过。
+主 Agent 实施决策（2026-11-29）：组件处于开发阶段，按生产安全目标采用 `features.htmlPreview.mode: 'static' | 'interactive'`，默认 `static`；仅显式 `interactive` 启用当前 inline JavaScript 能力。该决策独立于 `defaultMode` 页签选项，保留 HTML/CSS 静态展示能力，也保留显式运行 JavaScript 示例的路径。静态模式使用 `sandbox=""`，调用方自定义 sandbox 不能恢复脚本；固定高度继续限制在 120–1200px，超出局部滚动，不注入 auto-height 或 storage 脚本。交互模式保留现有受限 sandbox、资源 CSP、消息来源校验和自动高度，并明确允许 iframe 自导航，不宣传零联网。
+
+静态允许展示普通 HTML 结构、排版、颜色、边框、布局和表格；删除事件、导航属性、提交和嵌套上下文，默认不开放 SVG/MathML。图片仅评估明确 allowlist 的 raster data URL，外部资源默认不保留。CSS 必须通过 AST 解析和明确允许规则/属性/函数策略；未知、Raw、解析失败和资源相关值应拒绝，不能把 CSS parser 本身当作 sanitizer。优先验证 `css-tree` 的浏览器 lazy 路径、许可证和实际增量，完成原型及 escape/嵌套/坏输入测试后才引入；不沿用构建工具的传递依赖。净化前的 HTML 解析阶段同样属于零外联验收范围，须验证它不会提前发起图片/iframe 请求。
+
+实施顺序：先固化正常视觉与恶意请求 fixture，再实现独立 HTML/CSS 派生文档构建器和 source 保真回归；之后接入 mode、更新交互示例和迁移说明，最后在 Chromium/WebKit 复跑真实 canary、流式三策略、多 iframe 生命周期及生产消费者。既有脚本用例只在语义确属交互时显式设为 `interactive`；必须新增无 mode 配置的默认静态安全测试，不能把所有旧用例改成 opt-in 后漏验默认行为。视觉保留与安全请求均通过前 SEC04/G2 保持未通过。
 
 ### 体验与无障碍
 
