@@ -1044,3 +1044,10 @@ Fixtures/测试：
 - 主 Agent 独立 Chromium/WebKit 均 1 passed。两者在 marker 第一次出现时均有 9691 元素节点、9501 grapheme span，finalized 后降到 190 元素。Chromium 五个 measured 样本：内部 marker 约 15.6–16.7ms，update API 188–220ms，marker 后下一 RAF 49–70ms，locator 434–484ms。WebKit：内部 marker 14–15ms，update API 1555–1607ms，marker 后下一 RAF 1558–1719ms，locator 3034–3174ms。保留 raw 数据和异步 marker/finalized 截图，主 Agent 已查看 WebKit finalized 图。
 - 结论：不能把 locator 的 3 秒全部作为正文第一次进入 DOM 的延迟；内部 marker 很早出现。但 WebKit 下一 RAF 仍推迟约 1.6 秒，update API 也有类似等待，大量动画 span 的浏览器工作值得优先归因和优化。探针包含 DOM 计数及最多 8 个 getComputedStyle opacity 读取，会扰动 style/layout；当前尚无调用栈 trace，不能宣布单个函数已被证明为唯一瓶颈，也不将此诊断作为 SLO。
 - 下一实现候选：仅在当前文字节点内部将已完成动画的连续 grapheme 合并为文本/少量分段节点，为实际新插入或仍 fading 的区间保留 span；保留 block/inline 语义边界、已有 birth 时序、append 不重播、rewrite patch/reset、emoji/grapheme、选择/复制及 reduced motion 行为。先形成数据结构与回归，再做同语料双浏览器前后对照，不能直接关闭动画、更改 preset 或删功能来使性能测试通过。
+
+#### 下一轮执行顺序与优化前审查
+
+1. **R5 动画 DOM 原型：** 先审查 scheduler births 在 rewrite 后是否单调，不能假定可二分；不先扩大公开 controller API 或引入 token identity 系统。优先以文字节点为边界生成纯 render plan，将已完成连续字符合并，保留真实 fading 字符及未到 birth 的隐藏时序。只有已显示前缀合并不足以减少初次 rewrite 的 9501 个同时 fading span 时，才评估同 birth 连续字符分组；分组必须保持换行、空白和原有节奏，不能无条件 inline-block 改版。先 unit 验证文本/grapheme守恒、prefix/middle/suffix、patch/reset、非零 offset，再接 Vue 与双浏览器 CT/截图和相同 phase/timing 对照。需要稳定 token identity 的方案须证明收益与选择/键值契约后再改 scheduler，不直接按研究建议扩大改动。
+2. **R3 静态预览：** 先完成字体/Flex/Grid/border/calc 的真实视觉保留 fixture，再修订 CSS 策略并做解析阶段零外联 canary；当前临时原型不接生产。两阶段分别保护 static 默认和显式 interactive，原始 source/copy/download 不变。Mermaid 传递 KaTeX 风险另行收口，不能用本地 override 冒充 fresh consumer 修复。
+3. **R6/R7 集成：** 真实 Bubble 三项失败、最终 develop 集成和 sanitizer peer 边界继续保留，不能在 Markdown 内绕过父组件所有权；正式 Linux/WebKit 基线、同 SHA 候选、依赖复现策略、人工读屏/UI及业务试用仍未通过。当前所有提交仅本地，未推送/运行云 CI/发布。
+4. **本轮收口证据：** 队列/profiler 修复、双浏览器长跑、phase/timing 诊断及消费者 evidence 均已独立验收并本地提交。最后复跑核心 coverage、组件与测试类型检查、独立 demo 类型/production build 和 E2E（2 passed）通过；没有对新增用例后的完整 source CT 作全绿声明。156 unit 和当前显式 scope 覆盖率仍适用，正式整体准入保持进行中。
