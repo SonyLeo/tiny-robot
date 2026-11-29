@@ -195,6 +195,8 @@ Bubble 默认排版仍需按同语料截图完成人工评审。高亮视觉调�
 
 实施顺序：先固化正常视觉与恶意请求 fixture，再实现独立 HTML/CSS 派生文档构建器和 source 保真回归；之后接入 mode、更新交互示例和迁移说明，最后在 Chromium/WebKit 复跑真实 canary、流式三策略、多 iframe 生命周期及生产消费者。既有脚本用例只在语义确属交互时显式设为 `interactive`；必须新增无 mode 配置的默认静态安全测试，不能把所有旧用例改成 opt-in 后漏验默认行为。视觉保留与安全请求均通过前 SEC04/G2 保持未通过。
 
+静态 CSS 原型评审（2026-11-29）：临时 `css-tree` allowlist 原型通过恶意输入及资源边界单测，但字体属性全部被删除、Grid display 和 Flex 对齐缺失，calc 与独立 border 属性也有正常值被拒绝。它不满足 HTML/CSS 视觉保留目标，尚未接入源码或新增运行时依赖。后续以真实完整 HTML 固定以下保留矩阵后再扩展：quoted/unquoted 字体列表、字号/字重/样式/行高与 font 简写；Flex/Grid 及 align/justify/place；四边 border、颜色与渐变；有限尺寸与 calc。每项同时验证 style 元素和 style 属性，使用 computed style/几何与截图检查视觉，并保留 URL/escape/Raw/坏输入请求级对照。正常字体必须可显示，不能因为整个属性被删而将 style breakout fixture 记为序列化安全通过。响应式 media 和自定义变量闭包需明确支持策略，不能默默丢弃后仍承诺通用 HTML 预览。当前原型只作为未采纳研究材料，正式设计真相留在本文。
+
 ### 体验与无障碍
 
 - 不额外写业务 CSS，默认、Bubble 和 article 变体即可得到一致的主题与交互。对齐 LobeUI 的可读性、层级、能力和状态完整度；TinyRobot 保留自己的设计 token 与语义。
