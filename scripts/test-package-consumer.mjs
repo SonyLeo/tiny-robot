@@ -5,11 +5,13 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { gzipSync } from 'node:zlib'
+import { preserveEvidence } from './test-package-consumer-evidence.mjs'
 
 const scriptDir = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const repo = resolve(scriptDir, '..')
 const pnpmVersion = '9.15.0'
 const consumerVueVersion = process.env.TINY_ROBOT_CONSUMER_VUE_VERSION || '3.5.46'
+const evidenceDirectory = process.env.TINY_ROBOT_CONSUMER_EVIDENCE_DIR
 const transformerSource = [
   'const highlighted = true // [!code highlight]',
   'const focused = true // [!code focus]',
@@ -173,13 +175,20 @@ const smoke = async () => {
 
   const staging = mkdtempSync(join(tmpdir(), 'tiny-robot-markdown-consumer-'))
   const packDir = mkdtempSync(join(tmpdir(), 'tiny-robot-markdown-pack-'))
+  let outcome = 'failed'
+  let failureError
+  let evidenceResult
+  let svgArchive
+  let componentArchive
+  let svgManifest
+  let componentManifest
   let preview
   let browser
   try {
-    const svgArchive = pack('packages/svgs', packDir)
-    const componentArchive = pack('packages/components', packDir)
-    const svgManifest = readPackedManifest(svgArchive)
-    const componentManifest = readPackedManifest(componentArchive)
+    svgArchive = pack('packages/svgs', packDir)
+    componentArchive = pack('packages/components', packDir)
+    svgManifest = readPackedManifest(svgArchive)
+    componentManifest = readPackedManifest(componentArchive)
     const workspaceRefs = JSON.stringify(componentManifest).match(/workspace:/g) || []
     if (workspaceRefs.length > 0) throw new Error('Packed component manifest still contains workspace: references')
     if (componentManifest.dependencies?.['@opentiny/tiny-robot-svgs'] !== svgManifest.version) {
@@ -660,6 +669,7 @@ const smoke = async () => {
     const coldTransformerPayloadUrls = new Set(
       transformerRecords.filter((record) => wasmPayloadUrls.has(record.url)).map((record) => record.url),
     )
+    outcome = 'passed'
     console.log(`Packed Markdown consumer passed on Vue ${consumerVueVersion}.`)
     console.log(
       `Audited Shiki chunks: JavaScript=${javaScriptEngineChunks.join(', ')}; Oniguruma=${onigurumaEngineChunks.join(', ')}; wasm-inlined=${onigurumaWasmChunks.join(', ')}.`,
@@ -673,11 +683,49 @@ const smoke = async () => {
     console.log(
       `Cold transformer wasm payload requests: ${coldTransformerPayloadUrls.size} unique file(s) (${transformerStats.map(({ url, rawBytes, gzipBytes }) => `${basename(url)} raw=${rawBytes}B gzip=${gzipBytes}B`).join(', ') || 'none'}); gzip covers the wasm-inlined payload only.`,
     )
+  } catch (error) {
+    failureError = error
+    throw error
   } finally {
-    if (browser) await browser.close()
-    if (preview) await new Promise((resolve) => preview.httpServer.close(resolve))
-    rmSync(staging, { recursive: true, force: true })
-    rmSync(packDir, { recursive: true, force: true })
+    evidenceResult = await preserveEvidence({
+      enabled: Boolean(evidenceDirectory),
+      evidenceDirectory,
+      repo,
+      staging,
+      packDir,
+      svgArchive,
+      componentArchive,
+      svgManifest,
+      componentManifest,
+      outcome,
+      error: failureError,
+      browser,
+      consumerVueVersion,
+      pnpmVersion,
+    })
+    let cleanupError
+    try {
+      if (browser) await browser.close()
+    } catch (error) {
+      cleanupError = error
+    } finally {
+      try {
+        if (preview) await new Promise((resolve) => preview.httpServer.close(resolve))
+      } catch (error) {
+        cleanupError ||= error
+      } finally {
+        try {
+          rmSync(staging, { recursive: true, force: true })
+          rmSync(packDir, { recursive: true, force: true })
+        } catch (error) {
+          cleanupError ||= error
+        }
+      }
+    }
+    if (failureError && evidenceResult?.error) {
+      console.error(`[tiny-robot] evidence preservation failed: ${evidenceResult.error.message}`)
+    }
+    if (!failureError && (evidenceResult?.error || cleanupError)) throw evidenceResult?.error || cleanupError
   }
 }
 

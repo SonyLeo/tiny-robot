@@ -1028,3 +1028,12 @@ Fixtures/测试：
 - marker 通过 textContent/locator 可观察，文本可能已在 DOM 中但仍透明或处在 tail；它不是完整内容用户可见帧。该 warm probe 与早期 active-initial benchmark 的输入形状、准备状态不同，5.8ms 不能与历史 416ms 对比后宣称优化提升。WebKit rewrite 到 marker 更晚，之后只余 108ms 不代表其 settle 实现更快。
 - frameMaxMs 当前仅量测文本节点 post watcher 的采样片段，不含 computed/Vue patch/layout/paint，也不是整个 RAF。源码事实与设计文档已校正，不能用约 0.1ms 的该指标否认浏览器实际阻塞。
 - raw/summary 均通过 testInfo.outputPath 写文件并 path attach；主 Agent 已另存 Chromium/WebKit 原始 JSON 到本机 /tmp 备份。此结果不关闭 R5，WebKit 长段落 rewrite 为下一轮明确优化目标；暂不优先引入 parser cache 或替换 parser。
+
+### R0/R7c 记录（2026-11-29）：打包消费者依赖证据与安装重放
+
+- 现有 consumer 增加显式 opt-in：`TINY_ROBOT_CONSUMER_EVIDENCE_DIR=/tmp/markdown-consumer-evidence node scripts/test-package-consumer.mjs`。未配置时维持原流程；配置后在成功或失败清理前保存 tarball、SHA-256/SHA-512 integrity、source/packed manifests、source manifest 哈希、git SHA/dirty、Node/pnpm/浏览器版本、registry origin、选定 runtime/peer/传递依赖的版本与 license metadata、Mermaid 实际 core 入口和 nested KaTeX 路径。
+- artifact 包含 `consumer/package.json` 和该次安装的 pnpm lockfile，local tarball 相对指向旁边 `tarballs/`。主 Agent 独立完整 packed consumer（Vue 3.5.46）通过，随后在保存的 consumer 目录以 `pnpm install --frozen-lockfile --strict-peer-dependencies --ignore-scripts` 重放成功，并重新确认 Mermaid→KaTeX 仍为 0.16.47。tarball SHA-256 已逐个重新计算核对一致。
+- 初版证据 helper 曾误用 pnpm symlink 路径导致 runtime 无法 resolve、`pnpm list --depth Infinity` 无界展开报 Invalid string length；主审发现后改为 realpath 锚点和 depth 1 有界 graph。graph 明确标为 truncated，完整安装解析由保存的 lockfile 描述；不把有界 graph 当完整依赖树。关键 metadata/core 导入或 graph 失败会让 opt-in evidence 返回非零，同时保留原 consumer 错误、browser/preview/临时目录清理。
+- 最终元数据 helper 已由主 Agent 使用保存后重放的真实 consumer 独立执行；直接 KaTeX 0.18.2、Mermaid 11.16.1→KaTeX 0.16.47 均被正确记录。import-only/type-only 包区分 entryResolved 和 metadataResolved，不把没有 require 入口误判为未安装。peer licenses 已记录；khroma 的安装 manifest 缺少 license 字段，保留 unknown，仍需核实 license 文件，不能外推全依赖许可证审查已完成。模拟缺依赖/consumer 失败也实际产生 evidence-failed 和原始错误。
+- 脱敏范围：registry 仅保留 origin，诊断和 module audit 删除 workspace/consumer/pack/home 绝对路径，主 Agent 检查最终 JSON 未保留本机用户名或临时路径前缀；不会读取凭据配置。证据只保存本机临时目录，未提交 lockfile/tarball 或改变全仓依赖策略。
+- 限制：该快照证明一份实际产物和一次安装结果，不保证未来 unlocked 安装、其他 registry、其他 peer 版本或其他 bundler 相同。暂不接云 workflow，不关闭 R0/G0 或 R7/G6；同 SHA 最终候选、可复现依赖策略、完整许可证/安全处置与正式截图基线仍待。
