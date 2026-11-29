@@ -1,4 +1,4 @@
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import { toValue } from 'vue'
 import type { TrMarkdownStreamingPreset } from '../index.type'
@@ -118,6 +118,8 @@ export const useStreamRevealQueue = (
       finalizeTimer = null
     }, remaining)
   }
+
+  onScopeDispose(clearFinalizeTimer)
 
   watch(
     [() => toValue(blocks), () => toValue(options)],

@@ -651,16 +651,16 @@ git diff --check
 
 ### 发布阻断项与完成清单
 
-| 门禁              | 必须满足                                                                                                         | 当前状态                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| G0 范围/可复现    | 支持矩阵、依赖快照、原文/预览信任边界、性能预算、服务身份冻结                                                    | 待执行                                                                                      |
-| G1 单元/功能      | U/C/I 适用用例通过；修复有回归；新增逻辑覆盖率达标；整体覆盖率达到目标，或对既有缺口有已批准且不下降的分阶段计划 | 138 unit 与八文件逐文件 gate 已通过；真实 Bubble 失败、其他逻辑覆盖范围和最终全套验收未关闭 |
-| G2 安全           | SEC 全部适用路径通过，预览权限/外联策略明确，无可达未处置高风险缺陷                                              | 待专项审查与执行                                                                            |
-| G3 UI/无障碍      | 设计表、固定截图、真实 Bubble 几何、键盘/读屏、三人盲评完成                                                      | 自动化有部分基线，人工评审待完成                                                            |
-| G4 性能           | 冻结预算后，支持规模内延迟/体积/资源/稳定性达标                                                                  | 待端到端量测与预算确认                                                                      |
-| G5 检视/兼容/集成 | 独立检视结案；develop 集成、WebKit 差异、Vue peer 和 CT 类型问题收口                                             | Vue 3.3/3.5 strict consumer、Shiki WebKit 已通过；正式集成、Bubble 与最终检视未关闭         |
-| G6 CI/产物        | 所有必选 jobs 对同一 SHA 通过，tarball 安装/生产运行和懒加载成立                                                 | 本地组件构建/双 Vue 消费已通过；CI 未云执行，正式截图基线和最终集成候选待验收               |
-| G7 业务/发布      | 实际业务试用、文档迁移、已知限制和回退材料完整                                                                   | 待执行                                                                                      |
+| 门禁              | 必须满足                                                                                                         | 当前状态                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| G0 范围/可复现    | 支持矩阵、依赖快照、原文/预览信任边界、性能预算、服务身份冻结                                                    | 待执行                                                                                                       |
+| G1 单元/功能      | U/C/I 适用用例通过；修复有回归；新增逻辑覆盖率达标；整体覆盖率达到目标，或对既有缺口有已批准且不下降的分阶段计划 | 147 unit、核心逐文件 gate 与队列生命周期 gate 已通过；真实 Bubble 失败、其他逻辑覆盖范围和最终全套验收未关闭 |
+| G2 安全           | SEC 全部适用路径通过，预览权限/外联策略明确，无可达未处置高风险缺陷                                              | 待专项审查与执行                                                                                             |
+| G3 UI/无障碍      | 设计表、固定截图、真实 Bubble 几何、键盘/读屏、三人盲评完成                                                      | 自动化有部分基线，人工评审待完成                                                                             |
+| G4 性能           | 冻结预算后，支持规模内延迟/体积/资源/稳定性达标                                                                  | 待端到端量测与预算确认                                                                                       |
+| G5 检视/兼容/集成 | 独立检视结案；develop 集成、WebKit 差异、Vue peer 和 CT 类型问题收口                                             | Vue 3.3/3.5 strict consumer、Shiki WebKit 已通过；正式集成、Bubble 与最终检视未关闭                          |
+| G6 CI/产物        | 所有必选 jobs 对同一 SHA 通过，tarball 安装/生产运行和懒加载成立                                                 | 本地组件构建/双 Vue 消费已通过；CI 未云执行，正式截图基线和最终集成候选待验收                                |
+| G7 业务/发布      | 实际业务试用、文档迁移、已知限制和回退材料完整                                                                   | 待执行                                                                                                       |
 
 只有 G0–G7 完成，才能将本路线写为“可建议正式发布”。不以通过率、测试总数或完成百分比替代门禁；一个必选安全或兼容项失败就不能宣布就绪。对不准备交付的可选能力，可正式收窄导出/文档与支持矩阵，并验证安全回退后重新验收；不得继续承诺完整功能却把已知失败记为可忽略。
 
@@ -669,13 +669,13 @@ git diff --check
 | 阶段 | 状态     | 下一步                                                                                                                                                      |
 | ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                       |
-| R1   | 部分完成 | 八个高风险文件已有逐文件 95/90 核心 coverage gate；138 项 unit 通过，当前显式 scope 为 98.15/95.20/97.24%；高亮单文件90/85 gate通过；整体未结案             |
-| R2   | 进行中   | parser/highlight reject、KaTeX/clipboard 生命周期及 Mermaid 主题配置串扰已验收；继续覆盖组件/集成异常和多实例资源场景                                       |
+| R1   | 部分完成 | 核心逐文件 95/90 gate、队列 95/90 gate 和高亮 90/85 gate 通过；147 项 unit 通过；显式 scope 行/分支/函数为 98.01/94.50/97.45%；整体未结案                   |
+| R2   | 进行中   | parser/highlight reject、KaTeX/clipboard/队列生命周期及 Mermaid 配置隔离已验收；四实例隔离/卸载重挂双浏览器通过；长期资源与集成仍待                         |
 | R3   | 进行中   | 直接 KaTeX 已升至 0.18.2；Mermaid core 当前动态解析传递 KaTeX 0.16.47，需评估修复版本替换；meta refresh/用户导航与依赖安全仍未结案，SEC04/G2 未通过         |
 | R4   | 进行中   | axe 浅/深主题、交互命名、公式和错误态及私有颜色覆盖双浏览器通过；真实 Bubble/LobeUI 同语料运行态校准、读屏/缩放人工走查及三人盲评尚待                       |
 | R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待         |
 | R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成 |
-| R7   | 进行中   | 完整 Chromium CT 当前 79 passed/3 Bubble failures/2 opt-in skipped；云 runner、Linux/WebKit 截图基线与最终集成候选仍待；不以历史绿色结果替代当前红灯        |
+| R7   | 进行中   | 历史 Chromium 全套 79 passed/3 Bubble failures/2 opt-in skipped；新增用例后最终全套待复跑；云 runner、正式截图基线与最终集成候选仍待                        |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                          |
 
 ### R1a 记录（2026-11-23）：纯流式逻辑单测基础
@@ -984,3 +984,11 @@ Fixtures/测试：
 - CT 新增 4 项：current async reject 与 script-like source 回退；同步 throw 回退并恢复；新请求成功后旧请求 reject；卸载后 reject。每例检查 `pageerror` 与 `unhandledrejection`。phase2 原逆序解析测试已调整为真实的 latest-first resolve、stale-later resolve。
 - 主 Agent 独立验收：failure + phase2 source CT **12 passed、1 个既有 opt-in benchmark skipped**（`/tmp/markdown-r2a-review.log`）；组件 type-check 与 test `vue-tsc` 通过；Prettier 与 `git diff --check` 通过。此为源码 alias CT，不表示 dist 或独立消费者已验证。
 - 状态：R2a 子阶段验收通过；R2 整体继续进行中，后续还须核实 parser 失败时 stream/profiler 状态可观测性、highlight failure、组件复用、多实例及 Bubble 集成。
+
+### R2f/R1 记录（2026-11-29）：队列卸载清理与四实例生命周期
+
+- 缺陷与修复：`useStreamRevealQueue` 的 finalize timeout 原先在 Vue effect scope 停止后仍回调；现在在 `onScopeDispose` 清理该计时器。新增回归在停止 settling scope 后推进 10 秒，要求不再 finalize，并验证另一实例计时器不受影响。该修复不改变正常实例的 finalize 时序。
+- 9 项新增 unit 覆盖 scope/watch 清理、禁用队列、排队/动画/streaming 状态、空块、错误 key、尾块追加、profiler 去重和 reset。主 Agent 独立 unit coverage：11 个测试文件、147 passed；队列行/语句 97.20%、分支 90.26%、函数 100%；显式纳入范围行/语句 98.01%、分支 94.50%、函数 97.45%。核心 coverage gate 与组件 type-check 通过。这里的百分比不代表全部 Markdown 源码覆盖率。
+- 新增四实例 CT 保留每次更新后的真实输入，逐一 append/rewrite/finalize，并检查其他实例 text、parseCount、snapshot、rewrite/reset/pending 不变；有 pending 时卸载后 DOM roots 为零，重挂后状态重新建立。主 Agent 在 Chromium/WebKit 分别运行 lifecycle + streaming：各 5 passed。测试包 vue-tsc 通过。
+- 主 Agent 另完成组件 production build 和 Vue 3.5.46 fresh packed consumer，包含高亮懒加载/异常回退验证；该 build/consumer 发生在后续 profiler 修改之前，仅作为本队列修复及既有路径证据，不验证后续 profiler 改动。
+- 资源边界：本项验证 scope 计时器清理与实例隔离，不以 DOM 归零推断全进程无内存泄漏。profiler 有界记录与 P05 真正 10 分钟持续运行仍待独立验收；R1/R2/R5 未整体结案。
