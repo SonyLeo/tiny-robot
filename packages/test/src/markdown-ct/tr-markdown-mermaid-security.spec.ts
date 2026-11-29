@@ -94,6 +94,106 @@ test.describe('TrMarkdown Mermaid security and compatibility gates', () => {
     await expect(diagrams.nth(1)).toHaveAttribute('data-mermaid-state', 'ready', { timeout: 30000 })
   })
 
+  test('renders Mermaid KaTeX through the public core import and sanitizes trusted-option probes', async ({
+    mount,
+    page,
+  }) => {
+    const katexRequests: string[] = []
+    let trustPrototypeInstalled = false
+    const onRequest = (request: { url: () => string }) => {
+      if (/katex/i.test(request.url())) {
+        katexRequests.push(request.url())
+      }
+    }
+    page.on('request', onRequest)
+
+    try {
+      const safeMathSource = String.raw`flowchart TD
+  A["$$E=mc^2$$"] --> B`
+      const component = await mount(TrMarkdownStory, {
+        props: {
+          content: fence(safeMathSource),
+          features: { mermaid: { enabled: true } },
+        },
+      })
+
+      const diagram = component.locator('[data-code-type="mermaid"]')
+      await expect(diagram).toHaveAttribute('data-mermaid-state', 'ready', { timeout: 30000 })
+      await expect(diagram.locator('.tr-markdown__mermaid-svg > svg')).toHaveCount(1)
+      await expect(diagram.locator('.tr-markdown__mermaid-svg .katex')).toHaveCount(1)
+      await expect(diagram.locator('.tr-markdown__mermaid-svg math')).toHaveCount(1)
+      await expect.poll(() => katexRequests.length).toBeGreaterThan(0)
+
+      // Load Mermaid and DOMPurify before simulating the advisory's polluted
+      // renderer-options prototype. Preserve the original descriptor so this
+      // controlled precondition cannot affect another test.
+      await page.evaluate(() => {
+        Object.defineProperty(window, '__tinyRobotOriginalTrustDescriptor', {
+          configurable: true,
+          value: Object.getOwnPropertyDescriptor(Object.prototype, 'trust'),
+        })
+        Object.defineProperty(Object.prototype, 'trust', {
+          configurable: true,
+          enumerable: false,
+          value: true,
+          writable: true,
+        })
+      })
+      trustPrototypeInstalled = true
+      const dangerousSource = String.raw`flowchart TD
+  A["$$\href{javascript:window.__mermaidProbe=true}{click}$$"] --> B["$$\htmlClass{probe}{x}$$"]`
+      expect(dangerousSource).toContain('\\href{javascript:window.__mermaidProbe=true}{click}')
+      expect(dangerousSource).toContain('\\htmlClass{probe}{x}')
+      expect(dangerousSource).not.toContain('\\\\href')
+      expect(dangerousSource).not.toContain('\\\\htmlClass')
+      await component.update({ props: { content: fence(dangerousSource) } })
+      await expect(diagram).toHaveAttribute('data-mermaid-state', 'ready', { timeout: 30000 })
+      await expect(diagram.locator('.tr-markdown__mermaid-svg .katex')).toHaveCount(2)
+      await expect(diagram.locator('.tr-markdown__mermaid-svg')).toContainText('click')
+      await expect(diagram.locator('.tr-markdown__mermaid-svg')).toContainText('x')
+
+      const evidence = await diagram.evaluate((element) => ({
+        scripts: element.querySelectorAll('script').length,
+        javascriptHrefs: Array.from(element.querySelectorAll('[href]'))
+          .map((node) => node.getAttribute('href'))
+          .filter((href): href is string => Boolean(href && /^javascript:/i.test(href))),
+        eventHandlers: Array.from(element.querySelectorAll('*')).flatMap((node) =>
+          Array.from(node.attributes)
+            .map((attribute) => attribute.name)
+            .filter((name) => /^on/i.test(name)),
+        ),
+        svgMarkup: element.querySelector('.tr-markdown__mermaid-svg')?.innerHTML || '',
+      }))
+
+      expect(evidence.scripts).toBe(0)
+      expect(evidence.javascriptHrefs).toEqual([])
+      expect(evidence.eventHandlers).toEqual([])
+      expect(evidence.svgMarkup).not.toMatch(/javascript:/i)
+      expect(evidence.svgMarkup).not.toMatch(/<script/i)
+      await expect
+        .poll(() => page.evaluate(() => (window as { __mermaidProbe?: unknown }).__mermaidProbe))
+        .toBeUndefined()
+      expect(katexRequests.some((url) => /katex/i.test(url))).toBe(true)
+      await component.unmount()
+    } finally {
+      if (trustPrototypeInstalled) {
+        await page.evaluate(() => {
+          const descriptor = (window as { __tinyRobotOriginalTrustDescriptor?: PropertyDescriptor })
+            .__tinyRobotOriginalTrustDescriptor
+          if (descriptor) {
+            Object.defineProperty(Object.prototype, 'trust', descriptor)
+          } else {
+            delete (Object.prototype as { trust?: boolean }).trust
+          }
+          delete (window as { __tinyRobotOriginalTrustDescriptor?: PropertyDescriptor })
+            .__tinyRobotOriginalTrustDescriptor
+          delete (window as { __mermaidProbe?: unknown }).__mermaidProbe
+        })
+      }
+      page.off('request', onRequest)
+    }
+  })
+
   test('does not apply Mermaid themeCSS to a sibling outside the SVG', async ({ mount }) => {
     const cssInjection = `%%{init: {"themeCSS": "& + * { background: rgb(1, 2, 3) !important; }"}}%%
 flowchart TD

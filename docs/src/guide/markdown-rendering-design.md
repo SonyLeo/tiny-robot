@@ -101,6 +101,8 @@ Markdown 的视觉基线属于产品契约，不是下游项目的自由拼装�
 
 截图比较分两层：双方原生默认视觉用于参考设计；统一基础 token 后用于隔离节点结构/能力差异。主题字体、容器宽度、line-height、标题比例和间距须固定，避免变量污染。
 
+普通链接、脚注链接和 citation trigger 共用 Markdown 私有 `--tr-markdown-link-color`，hover/focus 共用 `--tr-markdown-link-hover-color`。默认值将主题 link/highlight 与 primary text 混合，以修复现有浅色主题的文字对比度；不改写公共主题 token。业务仍可在容器覆盖私有 token，但覆盖后的颜色与背景须重新验证。自动 axe 用例必须挂载真实 ThemeProvider、断言浅/深模式并扫描实际 surface；成功公式需保留 MathML/原式 annotation，图片预览需验证对话框名称和键盘焦点回收。自动扫描不替代 VoiceOver、缩放和视觉评审。
+
 ### 安全
 
 - raw HTML 默认为关闭。开启后通过 DOMPurify 净化并以受控节点路径呈现；不要把 raw HTML 直接透传到 `v-html`。
@@ -111,6 +113,8 @@ Markdown 的视觉基线属于产品契约，不是下游项目的自由拼装�
 - 安全语料是任何 renderer/预处理候选的一票否决门禁。
 
 Mermaid 使用模块级共享运行时，`initialize` 会修改全局配置。组件将每次 `initialize → parse → render` 作为完整临界区串行执行，等待 render 完成后才初始化下一实例；Mermaid 自身只对 parse/render 单次调用排队，不能保护两次调用之间的配置。当前任务的异常继续传播给实例错误态，队列在 resolve/reject 后均释放。该隔离只覆盖 TinyRobot 自有调用；业务直接调用同一 Mermaid singleton 修改配置仍属于受信扩展边界。实例卸载和旧结果丢弃继续由组件 revision 负责，排队不代表可中止已开始的第三方同步工作。
+
+Mermaid 数学依赖与第一方公式依赖分别验收：`11.16.1` 默认 core 入口动态导入 external KaTeX，目前解析到受公告影响的 `0.16.47`；第一方公式的直接依赖已为 `0.18.2`。发行包附带的其他 ESM bundle 内嵌旧版不等于当前运行路径。默认 strict 渲染和最终 SVG 净化的探针结果仅是减轻因素；依赖修复须能传播到组件库消费者，并通过脱离 workspace 的实际产物验证，不能用本仓 override 或单一 audit 结论替代。
 
 ## 公共 API 边界
 

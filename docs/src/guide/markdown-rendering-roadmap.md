@@ -671,8 +671,8 @@ git diff --check
 | R0   | 进行中   | demo 身份防串测已落地，Playwright runner/CT adapter 已对齐 1.62.0；依赖可复现策略、完整支持矩阵和全套服务证据仍待确认                                       |
 | R1   | 部分完成 | 八个高风险文件已有逐文件 95/90 核心 coverage gate；138 项 unit 通过，当前显式 scope 为 98.15/95.20/97.24%；高亮单文件90/85 gate通过；整体未结案             |
 | R2   | 进行中   | parser/highlight reject、KaTeX/clipboard 生命周期及 Mermaid 主题配置串扰已验收；继续覆盖组件/集成异常和多实例资源场景                                       |
-| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2 并通过 focused/consumer/audit 验收；Mermaid 11.16.1 仍内嵌旧 KaTeX，meta refresh/用户导航和资源边界未结案，SEC04/G2 未通过         |
-| R4   | 进行中   | 复制/任务状态和 gallery Escape 已有 CT；节点视觉规则已做源码盘点；真实 Bubble/LobeUI 同语料运行态校准、axe/读屏人工走查及三人盲评尚待                       |
+| R3   | 进行中   | 直接 KaTeX 已升至 0.18.2；Mermaid core 当前动态解析传递 KaTeX 0.16.47，需评估修复版本替换；meta refresh/用户导航与依赖安全仍未结案，SEC04/G2 未通过         |
+| R4   | 进行中   | axe 浅/深主题、交互命名、公式和错误态及私有颜色覆盖双浏览器通过；真实 Bubble/LobeUI 同语料运行态校准、读屏/缩放人工走查及三人盲评尚待                       |
 | R5   | 进行中   | Node parser microbenchmark 与修正后的 Chromium/WebKit opt-in 浏览器诊断已记录；流式 finalized 耗时显著高于静态；SLO、稳定 runner/设备与定向优化仍待         |
 | R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成 |
 | R7   | 进行中   | 完整 Chromium CT 当前 79 passed/3 Bubble failures/2 opt-in skipped；云 runner、Linux/WebKit 截图基线与最终集成候选仍待；不以历史绿色结果替代当前红灯        |
@@ -743,8 +743,15 @@ git diff --check
 
 - 将直接 KaTeX 从 `0.17.0` 精确升级至 `0.18.2`，未设置 pnpm override，也未改变 Mermaid `11.16.1`。依赖树现为直接 `katex@0.18.2` 与 Mermaid 下 `katex@0.16.47`；Mermaid 发布 bundle 还内嵌 KaTeX 0.16.45，故本阶段仅修复第一方 `renderKatex.ts` 动态 import 的路径，不能宣称旧 KaTeX 从最终图表包完全移除。生产构建输出两份约 258 KB（各约 77.6 KB gzip）的 KaTeX chunks，仅用于能力首次加载；本地消费者报告仍显示 Mermaid core/cytoscape 分块较大，需由 P04 单独记录与决策。
 - 公告 GHSA-238p-pmpm-9mq7 覆盖 `>=0.11.0 <0.18.2`，前提为已有原型污染/renderer options 原型被控制。隔离 Node 子进程探针覆盖 `trust/maxExpand/maxSize/default/processor` 污染，不污染测试 runner。回归保留合法 inline/block 公式、非法公式源码 fallback，并验证 `trust:false` 的 `\href` 仍不会生成 anchor 或 href 属性。
-- 验收：Chromium/WebKit rich-media 各 6 passed，组件 type-check、组件及依赖 production build、Vue 3.5.46 tarball consumer 通过；`pnpm audit --prod --json` 当前 workspace 总体仍有其他依赖公告，但不再列出 KaTeX、Mermaid 或 GHSA-238p-pmpm-9mq7。npm registry 元数据确认 KaTeX 0.18.2 为 MIT。截图基线不适用本依赖阶段。
-- Mermaid 传递及内嵌 KaTeX 风险仍未关闭。没有对其设置 override（override 无法替换 bundle 内实现）；需要另行评估 Mermaid 12 major 与 Node >=22.12 的支持要求、兼容性及安全价值，或限制图表能力。R3/G2 继续进行中。
+- 验收：Chromium/WebKit rich-media 各 6 passed，组件 type-check、组件及依赖 production build、Vue 3.5.46 tarball consumer 通过。当时 `pnpm audit --prod --json` 未列出 KaTeX、Mermaid 或 GHSA-238p-pmpm-9mq7，但这不足以证明传递路径已修复；R3f 已复核 Mermaid 实际仍解析到受影响的 `0.16.47`，以依赖路径及消费者证据为准。npm registry 元数据确认 KaTeX 0.18.2 为 MIT。截图基线不适用本依赖阶段。
+- Mermaid 传递 KaTeX 风险仍未关闭。后续 R3f 已纠正运行路径：当前默认 core 入口动态导入 external `katex@0.16.47`，不运行 `mermaid.esm` 内嵌版本；可先评估对这条 external 依赖的修复版本替换及实际消费验证，不应仅因包内另有旧 bundle 就断言必须升级 Mermaid major。R3/G2 继续进行中。
+
+### R3f 记录（2026-11-29）：Mermaid 数学实际依赖路径与原型污染探针
+
+- 根据 Mermaid `11.16.1` 的 `exports["."].import`，默认入口是 `dist/mermaid.core.mjs`。该入口引用的 `dist/chunks/mermaid.core/chunk-I66GZJ75.mjs` 使用 `await import("katex")`；从 Mermaid 包解析得到的实际依赖是 `katex@0.16.47`。包内另附带的 `mermaid.esm/katex-FWVWKTT3.mjs` 内嵌 `0.16.45`，不能将这份附带 bundle 等同于当前组件调用路径。
+- 根 overrides 可以改变本仓 external 依赖解析，但不会自动约束安装组件库的其他项目；也不能重写已内嵌代码。下一步须选择可传播到真实消费者的修复方式，并在 fresh tarball consumer 核对实际模块版本，不能仅凭本仓 audit 或升级直接 KaTeX 判断传递路径安全。
+- 在现有 Mermaid security spec 增加实际数学回归：先用 `$$E=mc^2$$` 等待 `ready`、SVG、KaTeX 和 MathML 并观察 KaTeX 请求，再受控安装 `Object.prototype.trust=true`，将单反斜杠 `\href{javascript:...}{click}` 和 `\htmlClass{probe}{x}` 放入 Mermaid 数学标签。测试要求两个公式实际渲染、无 script/javascript href/事件属性，宿主 canary 不变，并在 finally 恢复原 descriptor 和事件监听。该前提用于模拟公告条件，不代表普通 Markdown 能自行污染宿主原型。
+- 主 Agent 最终独立 Chromium/WebKit 验证均为 security **7 passed**，与 accessibility **7 passed**、static **6 passed** 合计每浏览器 **20 passed**。此结果只证明当前 fixture 经渲染及最终净化后的行为，不将受影响依赖版本记为已修复。R3/SEC08/G2 继续进行中。
 
 ### R3c 记录（2026-11-23）：raw HTML inline 安全边界
 
@@ -840,6 +847,14 @@ git diff --check
 - 新增 3 项 deferred unit，覆盖并发浅/深主题、parse 拒绝后恢复、render pending 时不得提前初始化下一实例、render 拒绝后恢复及原始 source/id。主 Agent 独立复跑总计 **138 unit passed**；显式 unit scope 语句/行 **98.15%**、分支 **95.20%**、函数 **97.24%**，`renderMermaid.ts` 四项 **100%**。该文件进入核心逐文件 `95/90` gate；八文件 gate 通过（核心 scope 汇总 `97.74/93.53/100%`）。这些百分比不代表整个 Markdown 目录覆盖率。
 - Chromium/WebKit rich media CT 各 **6 passed**；组件与测试类型检查、组件构建通过。独立 demo 的类型检查、生产构建与 E2E **2 passed** 已复跑；demo 手动 vendor chunk 会合并 Shiki 模块，不能用于证明消费者懒加载。mutex 只保护 TinyRobot 的调用，无法隔离业务自行使用同一 Mermaid singleton 改配置，也不会取消已排队的第三方工作。生命周期/长时间资源测试与依赖安全继续按其他门禁验收，R2/R3 不因此整体结案。
 
+### R4c 记录（2026-11-29）：真实主题 axe 扫描与链接对比度修复
+
+- 新增 dev-only `@axe-core/playwright@4.14.1`，测试 story 使用真实 ThemeProvider 和实际 surface 背景。浅/深两个用例均断言 html 色模式，扫描正文、普通链接/citation 的静态和 hover 状态，未禁用 axe rule。受控图片不依赖外网；成功公式要求 inline/block MathML 和原始 TeX annotation，不只检查 ready 标记。
+- 实际发现浅色链接 `#1476ff` 在白底对比度约 `4.14:1`，citation 在浅蓝底约 `3.64:1`。将 Markdown 私有 link token 映射为主题 link 与 primary text 的 `84/16` 混合，hover 为 highlight 与 primary text 的 `72/28` 混合；普通链接、脚注、citation 共用该链。现有默认 fixture 静态对比度约为浅色白底 `5.27:1`、citation 浅蓝底 `4.63:1`、深色 surface `5.74:1`；这些值不保证任意用户自定义背景达标。
+- Alert 视觉标题由 header 改为同 class 的 div，保留外层 note/alert role，避免产生多余 banner landmark。新增独立断言验证代码复制/引用/脚注/图片控制的名称、复制 status、图库 dialog 名称与键盘打开/Escape 后焦点回收、合法公式、alerts 和 Mermaid/Math error state；父容器私有颜色覆盖同时影响 link/citation，公共主题 link token 保持原值。
+- 主 Agent 独立 Chromium/WebKit 各 **20 passed**（accessibility 7、Mermaid security 7、static 6），test vue-tsc、components build 及 Vue `3.5.46` fresh tarball consumer 通过。该 CT 使用源码 alias；consumer 验证实际构建包但不执行整套 axe。主 Agent 已查看浅/深临时 fixture 截图，未更新正式 baseline；截图沿用 CT 原生字体环境，不能替代 LobeUI 同字体对照或人工视觉签收。
+- 状态：R4c 自动化子项通过；VoiceOver、200% 缩放、真实设备、三人盲评与 Bubble 几何仍待验收，R4/G3 未整体通过。
+
 ### R7a 记录（2026-11-23）：Markdown 专用 CI 门禁初版
 
 - 新增 `.github/workflows/markdown-quality.yml`，仅申请 `contents: read`，支持 PR 路径触发和手动触发，不发布、不部署。工作流拆分 unit/core coverage 与类型检查、组件/demo 构建及 packed consumer、Chromium source CT、WebKit source CT 和独立 Markdown demo E2E 五个 job；没有 `continue-on-error`，WebKit 已知失败和 packed consumer 失败都会阻断并保留报告。
@@ -872,7 +887,7 @@ git diff --check
 - 与 Markdown 直接相关的 Mermaid 11.15.0 曾命中 [配置原型污染](https://github.com/advisories/GHSA-c4c3-pg64-4m4v)、[CSS 注入](https://github.com/advisories/GHSA-6x64-9x62-f2gx)、[Architecture 原型污染](https://github.com/advisories/GHSA-3rrr-jr9j-h3q3)、[XY Chart 无限循环](https://github.com/advisories/GHSA-2v8p-3f2j-5mp7) 与 [Radar DoS](https://github.com/advisories/GHSA-rhh3-jpg6-66xh)；R3d 精确升级至 11.16.1 后，这五项不再由当前 `pnpm audit --prod --json` 报告。升级仍需结合 SEC08 路径审查和回归评估，不把 `securityLevel: strict` 当作独立不可达证明。
 - KaTeX 直接版本 0.17.0 与 Mermaid 传递版本 0.16.47 命中 [既有原型污染可能绕过 trust](https://github.com/advisories/GHSA-238p-pmpm-9mq7)，审计建议 `>=0.18.2`；该公告有原型污染前提，须结合调用配置分析，不能仅凭 `trust: false` 或 severity=low 关闭。
 - 当前 `vite.config.ts` 将 markdown-it/DOMPurify 及重型运行时 external，高级模块源码使用动态 import；组件 build 已通过。external/lazy 不等于漏洞不可达，最终 tarball 消费与 chunk/资源图仍待验证。SEC08 与 G2 保持未通过；不自动升级 Tiptap/Vite 等其他包来混入本次 Markdown 修复。
-- KaTeX 公告复核：GHSA-238p-pmpm-9mq7（CVE-2026-103923）受影响版本 `>=0.11.0 <0.18.2`，触发前提为已有原型污染或 renderer options 原型被攻击者控制。第一方 `renderKatex.ts` 动态加载直接依赖 `katex@0.17.0`，传入 own `trust:false` 并 catch 渲染异常；此配置是减轻因素，不足以关闭公告，尤其未显式固定 maxExpand/maxSize。可单独评估精确升级直接依赖至 0.18.2，并重验 CSS、公式、错误回退和 tarball；此升级只覆盖第一方动态导入。Mermaid 11.16.1 仍依赖 `katex@0.16.47` 且发布 bundle 内嵌 KaTeX 0.16.45；pnpm override 无法改写其已内嵌 bundle，不能宣称完成整个依赖链修复。若要求清除全部旧代码，需单独评估 Mermaid major 12（Node >=22.12.0）及兼容风险，或限制/移除对应能力。KaTeX 和 Mermaid 两条路径均未关闭前，SEC08/G2 保持未通过。
+- KaTeX 公告复核：GHSA-238p-pmpm-9mq7（CVE-2026-103923）受影响版本 `>=0.11.0 <0.18.2`，触发前提为已有原型污染或 renderer options 原型被攻击者控制。第一方 `renderKatex.ts` 动态加载直接依赖最初为 `katex@0.17.0`，现已升级 `0.18.2`；传入 own `trust:false` 并 catch 渲染异常。Mermaid 11.16.1 默认 core 入口则动态导入其 external `katex@0.16.47`，与发行包附带的 `mermaid.esm` 内嵌 0.16.45 是不同路径。pnpm override 无法重写内嵌 bundle，但可改变当前 core 的 external 依赖解析；仅修改本仓 override 也不会自动约束组件库所有消费项目，仍须设计发布边界。运行时探针和净化成功是减轻因素，不能将旧版本记为已修复。两条路径及最终消费者依赖策略未关闭前，SEC08/G2 保持未通过。
 
 顺序：R0→R1/R2；R3/R4 可以在范围冻结后独立准备，R5 基线应在性能修改前采集；R6 检视贯穿各阶段并在集成后收口；R7 对最终候选执行，R8 接在必选技术门槛之后。能力/依赖/构建或主题变动会使对应旧证据失效，需按影响重验，不机械重复所有历史试验。
 

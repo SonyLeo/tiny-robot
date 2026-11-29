@@ -30,10 +30,10 @@ const role = computed(() => (props.kind === 'warning' || props.kind === 'caution
 
 <template>
   <section class="tr-markdown__alert" :data-alert-kind="kind" :role="role">
-    <header class="tr-markdown__alert-header">
+    <div class="tr-markdown__alert-header">
       <component :is="icon" class="tr-markdown__alert-icon" aria-hidden="true" />
       <strong class="tr-markdown__alert-title">{{ resolvedTitle }}</strong>
-    </header>
+    </div>
     <div class="tr-markdown__alert-body">
       <slot />
     </div>

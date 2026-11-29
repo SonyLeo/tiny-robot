@@ -37,8 +37,8 @@
     table-border-color: color-mix(in srgb, var(--tr-border-color-default) 36%, transparent);
     table-row-border-color: color-mix(in srgb, var(--tr-border-color-default) 30%, transparent);
     table-header-bg: var(--tr-container-bg-default-2);
-    link-color: var(--tr-text-link);
-    link-hover-color: var(--tr-text-highlight);
+    link-color: color-mix(in srgb, var(--tr-text-link) 84%, var(--tr-text-primary) 16%);
+    link-hover-color: color-mix(in srgb, var(--tr-text-highlight) 72%, var(--tr-text-primary) 28%);
     image-radius: var(--tr-radius-sm);
     image-shadow: 0 0 0 1px color-mix(in srgb, var(--tr-border-color-default) 30%, transparent);
     hr-border-color: var(--tr-border-color-default);
@@ -267,7 +267,7 @@
   border: 1px solid color-mix(in srgb, var(--tr-color-primary) 18%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--tr-color-primary) 10%, transparent);
-  color: var(--tr-color-primary);
+  color: var(--tr-markdown-link-color);
   font: inherit;
   font-size: inherit;
   font-weight: var(--tr-font-weight-semibold);
@@ -285,7 +285,7 @@
 .tr-markdown__citation-trigger:focus-visible {
   border-color: color-mix(in srgb, var(--tr-color-primary) 32%, transparent);
   background: color-mix(in srgb, var(--tr-color-primary) 16%, transparent);
-  color: var(--tr-text-primary);
+  color: var(--tr-markdown-link-hover-color);
   transform: translateY(-1px);
 }
 
