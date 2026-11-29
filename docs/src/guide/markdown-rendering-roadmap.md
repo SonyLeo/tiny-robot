@@ -673,7 +673,7 @@ git diff --check
 | R2   | 进行中   | parser/highlight reject、KaTeX/clipboard/队列生命周期及 Mermaid 配置隔离已验收；四实例隔离/卸载重挂与10分钟长跑双浏览器通过；GC后资源趋势与集成仍待         |
 | R3   | 进行中   | 直接 KaTeX 已升至 0.18.2；Mermaid core 当前动态解析传递 KaTeX 0.16.47，需评估修复版本替换；meta refresh/用户导航与依赖安全仍未结案，SEC04/G2 未通过         |
 | R4   | 进行中   | axe 浅/深主题、交互命名、公式和错误态及私有颜色覆盖双浏览器通过；真实 Bubble/LobeUI 同语料运行态校准、读屏/缩放人工走查及三人盲评尚待                       |
-| R5   | 进行中   | profiler有限窗口与双浏览器10分钟长跑通过；basic/animated分段诊断执行中；SLO、稳定runner及GC后资源趋势仍待                                                   |
+| R5   | 进行中   | profiler有限窗口与双浏览器10分钟长跑通过；basic/animated分段诊断揭示WebKit长段落rewrite约3秒风险；SLO、稳定runner及GC后资源趋势仍待                         |
 | R6   | 进行中   | Vue 3.3/3.5 strict consumer 与 VueUse 兼容已验收；Node 边界明确为 client-only；真实 Bubble 新增内容所有权/320/375px 三项失败；sanitizer兼容与正式集成待完成 |
 | R7   | 进行中   | 历史 Chromium 全套 79 passed/3 Bubble failures/2 opt-in skipped；新增用例后最终全套待复跑；云 runner、正式截图基线与最终集成候选仍待                        |
 | R8   | 待执行   | 预发布业务试用、发布建议与回退准备                                                                                                                          |
@@ -1006,4 +1006,25 @@ Fixtures/测试：
 - 固定 seed `0x5eed`，4 个独立 animated 实例，每轮 2–5 次真实 prefix 更新、定期 rewrite/finalize；至少 100 轮且真实持续至少 10 分钟。alpha 使用同一组件 key 保持整个 session，其余实例每 25 轮重挂；最后检查所有实例 finalized/pending=0，并与对应 static 的文本及语义 DOM 对比（保留链接 href、有序列表、表格对齐等）。输入最长 12K 是 fixture 支持范围，不外推到任意文档规模。
 - Chromium 主 Agent 首轮真实执行 **1 passed（10.1 分钟）**；该轮使用 line reporter 的 body attachment 未生成独立 JSON，保留通过结果，但不填写未读取到的交互/资源最大值。随后仅修正报告保存方式：先在 `testInfo.outputPath` 写 JSON 再 path attach，不修改测试时长或交互逻辑。WebKit 主 Agent 随后完整执行 **1 passed（10.0 分钟；总命令约 10.05 分钟）**，raw report 已实际落盘并复核：600154ms、566 轮交互、1944 次真实更新、330 次 rewrite、566 次 finalize、22 轮部分实例重挂；pageErrors 为空，最大 DOM 节点 160、source 2451 字符、tracked keys 103、timeline 48。这里实际 source 最高约 2.5K，12K 只是防止 fixture 无界增长的上限，不能写成已验证 12K 长跑。WebKit 不支持本报告的 heap API/GC，相关值为 null。
 - 报告记录 source 长度、DOM text 长度、DOM 数、累计事件、timeline、tracked keys/当前块数、pageerror 和浏览器可用 heap 信息。timeline 必须有界；DOM 数只作为趋势观测，不作为内存预算。未 monkey-patch 框架 timer/RAF/listener，不把全局计数误认为本组件资源；本次不能关闭 GC 后内存趋势、所有监听器/观察器或完整 P05 门禁。队列 timeout 清理由 R2f 独立 fake-clock 回归保护。
-- 下一项定向诊断：以完全相同的 2K→10K append/rewrite 语料比较 basic/animated，从已 settled 的 initial 状态开始，分别记录 update→marker、marker→deactivate API 完成、deactivate API 完成→finalized；两个时点保留 profiler。每场景 2 warmup + 20 measured，Long Task 仅保留完整 entry 列表并标注分段重叠，跨界任务不可重复相加；不支持 API 的浏览器使用 null。各段 p95 必须直接由各段原始样本计算，不能相减两个 p95。该 probe 待主 Agent 实际执行，不作为现有性能改善结论。
+- 下一项定向诊断：以完全相同的 2K→10K append/rewrite 语料比较 basic/animated，从已 settled 的 initial 状态开始，分别记录 update→marker、marker→deactivate API 完成、deactivate API 完成→finalized；两个时点保留 profiler。每场景 2 warmup + 20 measured，Long Task 仅保留完整 entry 列表并标注分段重叠，跨界任务不可重复相加；不支持 API 的浏览器使用 null。各段 p95 必须直接由各段原始样本计算，不能相减两个 p95。该 probe 已由主 Agent 独立在两浏览器执行（各 1 passed），下列数据仅作诊断，未做生产优化，不构成性能准入通过。
+
+#### R5c 分段诊断结果（2026-11-29）
+
+每组 2 warmup + 20 measured；同一浏览器内 basic/animated 使用完全相同 source。初始先 inactive/finalized，再同内容激活并让出一帧，之后才开启 observer。append 明确前缀关系、rewrite 明确非前缀关系；animated input profiler 同时断言 append/rewrite 计数。数据单位为毫秒，以下均为各区间原始样本直接计算的 p95。
+
+| 浏览器/操作      | 模式     | update→marker | marker→deactivate API完成 | deactivate API完成→finalized |
+| ---------------- | -------- | ------------: | ------------------------: | ---------------------------: |
+| Chromium append  | basic    |           5.1 |                       2.8 |                          3.2 |
+| Chromium append  | animated |           5.8 |                       3.1 |                        370.0 |
+| Chromium rewrite | basic    |           4.6 |                       3.0 |                          2.4 |
+| Chromium rewrite | animated |         501.9 |                     286.5 |                        436.4 |
+| WebKit append    | basic    |            19 |                         4 |                            2 |
+| WebKit append    | animated |            20 |                         8 |                          367 |
+| WebKit rewrite   | basic    |            20 |                         3 |                            2 |
+| WebKit rewrite   | animated |          3123 |                        41 |                          108 |
+
+- Chromium rewrite animated 的区间 Long Task count p95 为 2/1/1，其他三组均为 0；跨区间任务以同一 raw entry index 标识，不把三个计数或耗时简单相加。WebKit 不支持 Long Task API，报告 entries/counts 为 null，不能描述为没有长任务。
+- Chromium animated 的 parser 平均值中位数约 0.4ms，block diff 约 0.13ms。它们不解释 0.5–3 秒量级差异；生产优化优先采集 rewrite 的浏览器 trace、grapheme span 数和 Vue patch 调用栈，再评估已稳定前缀合并为文本/少量分段节点。不能仅凭此数据断言已经证明具体函数是唯一瓶颈。
+- marker 通过 textContent/locator 可观察，文本可能已在 DOM 中但仍透明或处在 tail；它不是完整内容用户可见帧。该 warm probe 与早期 active-initial benchmark 的输入形状、准备状态不同，5.8ms 不能与历史 416ms 对比后宣称优化提升。WebKit rewrite 到 marker 更晚，之后只余 108ms 不代表其 settle 实现更快。
+- frameMaxMs 当前仅量测文本节点 post watcher 的采样片段，不含 computed/Vue patch/layout/paint，也不是整个 RAF。源码事实与设计文档已校正，不能用约 0.1ms 的该指标否认浏览器实际阻塞。
+- raw/summary 均通过 testInfo.outputPath 写文件并 path attach；主 Agent 已另存 Chromium/WebKit 原始 JSON 到本机 /tmp 备份。此结果不关闭 R5，WebKit 长段落 rewrite 为下一轮明确优化目标；暂不优先引入 parser cache 或替换 parser。
