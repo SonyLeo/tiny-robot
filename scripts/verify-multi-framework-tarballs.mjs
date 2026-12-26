@@ -229,13 +229,17 @@ try {
   const reactNm = path.join(reactAppDir, 'node_modules')
   fs.mkdirSync(reactNm, { recursive: true })
   copyPackage(reactNm, '@opentiny/tiny-robot-core', unpacked.core)
+  assert(corePkg.dependencies?.['unicode-segmenter'], 'core must declare unicode-segmenter as a runtime dependency')
+  linkPackage(reactNm, 'unicode-segmenter', path.join(rootDir, 'packages/core/node_modules/unicode-segmenter'))
   // Headless consumers must be able to check the published declarations without lib.dom.
   fs.writeFileSync(
     path.join(reactAppDir, 'headless.ts'),
     `
-    import { createModelSelectorStore } from '@opentiny/tiny-robot-core'
+    import { createModelSelectorStore, countGraphemes } from '@opentiny/tiny-robot-core'
     import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
-    void [createModelSelectorStore, createAnchorStore]
+    import { getSenderSubmitButtonState } from '@opentiny/tiny-robot-core/sender'
+    void [createModelSelectorStore, createAnchorStore, countGraphemes('a👋🏽')]
+    getSenderSubmitButtonState({ submitDisabled: false, canSubmit: false, loading: true })
   `,
   )
   fs.writeFileSync(
@@ -369,15 +373,76 @@ export function App() {
   ]
   const node16Imports = allDualSpecifiers.map((spec, idx) => `import * as m${idx} from '${spec}'`).join('\n')
   const node16Probe = `${node16Imports}
-import { createModelSelectorStore as createRootModelSelectorStore } from '@opentiny/tiny-robot-core'
+import {
+  canSubmitSender,
+  createModelSelectorStore as createRootModelSelectorStore,
+  type SenderSubmissionInput,
+} from '@opentiny/tiny-robot-core'
 import { createFloatingController, resolveOverlayTarget } from '@opentiny/tiny-robot-core/dom'
 import { createModelSelectorStore } from '@opentiny/tiny-robot-core/model-selector'
+import {
+  canSubmitSender as canSubmitFromSubpath,
+  countGraphemes,
+  getSenderClearButtonState,
+  getSenderDefaultActionsState,
+  getSenderSubmitButtonState,
+  hasSenderContent,
+  hasSenderEditorContent,
+  isSenderOverLimit,
+  shouldShowSenderWordCounter,
+  type SenderClearButtonInput,
+  type SenderContentInput,
+  type SenderDefaultActionsInput,
+  type SenderSubmissionInput as SenderSubpathSubmissionInput,
+  type SenderSubmitButtonInput,
+  type SenderWordCounterInput,
+} from '@opentiny/tiny-robot-core/sender'
 import { Anchor, TrModelSelector, useIsomorphicLayoutEffect } from '@opentiny/tiny-robot-react'
 import { ModelSelector } from '@opentiny/tiny-robot-react/model-selector'
 import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
 import { IconDeepseek as ReactIcon } from '@opentiny/tiny-robot-svgs/react'
 import { IconDeepseek as RawIcon } from '@opentiny/tiny-robot-svgs/raw'
+
+const content: SenderContentInput = {
+  hasEditorContent: hasSenderEditorContent('draft', false),
+  hasRegisteredContent: false,
+  hasExternalContent: false,
+}
+const submission: SenderSubmissionInput = {
+  ...content,
+  characterCount: countGraphemes('draft'),
+  maxLength: 5,
+  disabled: false,
+  loading: false,
+  submitDisabled: false,
+}
+const subpathSubmission: SenderSubpathSubmissionInput = submission
+const submitButton: SenderSubmitButtonInput = {
+  canSubmit: canSubmitSender(submission) && canSubmitFromSubpath(subpathSubmission),
+  submitDisabled: false,
+  loading: false,
+}
+const clearButton: SenderClearButtonInput = {
+  clearable: true,
+  hasEditorContent: content.hasEditorContent,
+  loading: false,
+  clearDisabled: false,
+}
+const actions: SenderDefaultActionsInput = {
+  hasContent: hasSenderContent(content),
+  loading: false,
+  alwaysShowSubmit: false,
+  hasPrependActions: false,
+  showClearButton: getSenderClearButtonState(clearButton).show,
+}
+const wordCounter: SenderWordCounterInput = { showWordLimit: true, maxLength: submission.maxLength }
+export const senderCheck: [boolean, boolean, boolean, boolean] = [
+  getSenderSubmitButtonState(submitButton).isDisabled,
+  getSenderDefaultActionsState(actions).showSubmitButton,
+  shouldShowSenderWordCounter(wordCounter),
+  isSenderOverLimit(submission.characterCount, submission.maxLength),
+]
 
 export const check = [
   ${allDualSpecifiers.map((_, idx) => `m${idx}`).join(', ')},
@@ -406,6 +471,10 @@ export const check = [
     'const overlappingExports = Object.keys(coreDom).filter((name) => Object.hasOwn(coreRoot, name));',
     "if (overlappingExports.length > 0) throw new Error('Core root and /dom share exports: ' + overlappingExports.join(', '));",
   ].join(' ')
+  const assertSenderRules = [
+    "if (coreRoot.countGraphemes('a👋🏽') !== 2) throw new Error('Core Sender grapheme count failed');",
+    "if (coreSender.getSenderSubmitButtonState({ submitDisabled: false, canSubmit: false, loading: true }).action !== 'cancel') throw new Error('Core Sender stop state failed');",
+  ].join(' ')
 
   // 6a-runtime. Real Node CJS require() & No-DOM ESM import() + React SSR renderToString smoke
   run(
@@ -413,6 +482,7 @@ export const check = [
     [
       '-e',
       [
+        assertNoDom,
         "const { createRequire } = require('node:module');",
         "const req = createRequire(process.cwd() + '/package.json');",
         `for (const spec of ${JSON.stringify(allDualSpecifiers)}) {`,
@@ -424,7 +494,9 @@ export const check = [
         "if (typeof req('@opentiny/tiny-robot-react/anchor').Anchor !== 'function') throw new Error('CJS Anchor export missing');",
         "const coreRoot = req('@opentiny/tiny-robot-core');",
         "const coreDom = req('@opentiny/tiny-robot-core/dom');",
+        "const coreSender = req('@opentiny/tiny-robot-core/sender');",
         assertDisjointCoreExports,
+        assertSenderRules,
         "if (typeof coreRoot.processFiles !== 'function' || typeof coreDom.bindDropzone !== 'function') throw new Error('CJS DragOverlay Core exports missing');",
         "const reactPkg = req('@opentiny/tiny-robot-react');",
         "const themeSubpath = req('@opentiny/tiny-robot-react/theme-provider');",
@@ -453,7 +525,9 @@ export const check = [
         '}',
         "const coreRoot = await import('@opentiny/tiny-robot-core');",
         "const coreDom = await import('@opentiny/tiny-robot-core/dom');",
+        "const coreSender = await import('@opentiny/tiny-robot-core/sender');",
         assertDisjointCoreExports,
+        assertSenderRules,
         "const reactMs = await import('@opentiny/tiny-robot-react/model-selector');",
         "const svgsReact = await import('@opentiny/tiny-robot-svgs/react');",
         "const svgsRaw = await import('@opentiny/tiny-robot-svgs/raw');",
