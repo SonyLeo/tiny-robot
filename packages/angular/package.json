@@ -18,18 +18,22 @@
   },
   "peerDependencies": {
     "@angular/common": ">=20.0.0",
-    "@angular/core": ">=20.0.0"
+    "@angular/core": ">=20.0.0",
+    "@angular/forms": ">=20.0.0"
   },
   "dependencies": {
     "@opentiny/tiny-robot-core": "workspace:*",
     "@opentiny/tiny-robot-styles": "workspace:*",
-    "@opentiny/tiny-robot-svgs": "workspace:*"
+    "@opentiny/tiny-robot-svgs": "workspace:*",
+    "@tiptap/core": "3.17.1",
+    "@tiptap/pm": "3.17.1"
   },
   "devDependencies": {
     "@angular/common": "catalog:angular",
     "@angular/compiler": "catalog:angular",
     "@angular/compiler-cli": "catalog:angular",
     "@angular/core": "catalog:angular",
+    "@angular/forms": "catalog:angular",
     "@angular/platform-browser": "catalog:angular",
     "jsdom": "^26.0.0",
     "ng-packagr": "^20.0.0",

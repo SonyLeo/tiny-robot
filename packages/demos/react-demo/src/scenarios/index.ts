@@ -5,6 +5,7 @@ import { AnchorScenario } from './AnchorScenario'
 import { ModelSelectorScenario } from './ModelSelectorScenario'
 import { DragOverlayScenario } from './DragOverlayScenario'
 import { ThemeProviderScenario } from './ThemeProviderScenario'
+import { SenderScenario } from './SenderScenario'
 
 /**
  * Component harness scenario registry (`/?component=<name>`).
@@ -18,4 +19,5 @@ export const REACT_SCENARIOS: Record<string, ComponentType> = Object.assign(Obje
   'drag-overlay': DragOverlayScenario,
   'icon-button': IconButtonScenario,
   'theme-provider': ThemeProviderScenario,
+  sender: SenderScenario,
 })

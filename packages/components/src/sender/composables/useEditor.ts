@@ -4,17 +4,10 @@
 
 import { ref, watch, onBeforeUnmount, nextTick, toRef } from 'vue'
 import { useEditor as useTiptapEditor } from '@tiptap/vue-3'
-import Document from '@tiptap/extension-document'
-import Paragraph from '@tiptap/extension-paragraph'
-import Text from '@tiptap/extension-text'
-import History from '@tiptap/extension-history'
-import Placeholder from '@tiptap/extension-placeholder'
-import CharacterCount from '@tiptap/extension-character-count'
 import type { AnyExtension } from '@tiptap/core'
+import { createSenderEditorExtensions, handleSenderPlainTextPaste } from '@opentiny/tiny-robot-core/sender/editor'
 import type { SenderEmits, UseEditorReturn } from '../index.type'
 import type { SenderPropsWithDefaults } from '../index.vue'
-import { countGraphemes } from '../utils/countGraphemes'
-import { ImeGuard } from '../extensions/ime'
 
 /**
  * 编辑器 Hook
@@ -40,28 +33,11 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
    *
    * 基础扩展 + 用户传入的扩展
    */
-  const buildExtensions = (): AnyExtension[] => {
-    const extensions: AnyExtension[] = [
-      Document,
-      Paragraph,
-      Text,
-      History, // 提供 undo/redo 功能
-      ImeGuard,
-      Placeholder.configure({
-        placeholder: () => placeholderRef.value || '请输入内容...',
-      }),
-      CharacterCount.configure({
-        mode: 'textSize',
-        textCounter: countGraphemes,
-      }),
-    ]
-
-    if (props.extensions?.length) {
-      extensions.push(...props.extensions)
-    }
-
-    return extensions
-  }
+  const buildExtensions = (): AnyExtension[] =>
+    createSenderEditorExtensions({
+      placeholder: () => placeholderRef.value || '请输入内容...',
+      extensions: props.extensions,
+    })
 
   const editor = useTiptapEditor({
     content: props.modelValue ?? props.defaultValue ?? '',
@@ -102,18 +78,8 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
       },
       // 处理粘贴事件 - 只粘贴纯文本
       handlePaste(view, event) {
-        const text = event.clipboardData?.getData('text/plain')
-        if (!text) return false
-
-        // Normalize platform line endings before applying the single-line behavior.
-        const normalizedText = text.replace(/\r\n?/g, '\n')
-        const processedText = props.mode === 'single' ? normalizedText.replace(/\n/g, ' ') : normalizedText
-
-        // 插入纯文本
-        const { state } = view
-        const { tr } = state
-        tr.insertText(processedText)
-        view.dispatch(tr)
+        const handled = handleSenderPlainTextPaste(view, event, props.mode)
+        if (!handled) return false
 
         nextTick(() => {
           editor.value?.commands.scrollIntoView()

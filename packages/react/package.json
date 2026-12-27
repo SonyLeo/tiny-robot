@@ -68,6 +68,16 @@
         "types": "./dist/theme-provider/index.d.cts",
         "default": "./dist/theme-provider/index.cjs"
       }
+    },
+    "./sender": {
+      "import": {
+        "types": "./dist/sender/index.d.ts",
+        "default": "./dist/sender/index.js"
+      },
+      "require": {
+        "types": "./dist/sender/index.d.cts",
+        "default": "./dist/sender/index.cjs"
+      }
     }
   },
   "files": [
@@ -85,6 +95,9 @@
     "react-dom": ">=18.0.0"
   },
   "dependencies": {
+    "@tiptap/core": "3.17.1",
+    "@tiptap/pm": "3.17.1",
+    "@tiptap/react": "3.17.1",
     "@opentiny/tiny-robot-core": "workspace:*",
     "@opentiny/tiny-robot-styles": "workspace:*",
     "@opentiny/tiny-robot-svgs": "workspace:*"

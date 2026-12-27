@@ -8,6 +8,8 @@
     "@opentiny/tiny-robot-core",
     "@opentiny/tiny-robot-styles",
     "@opentiny/tiny-robot-svgs",
-    "tslib"
+    "tslib",
+    "@tiptap/core",
+    "@tiptap/pm"
   ]
 }

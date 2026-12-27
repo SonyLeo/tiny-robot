@@ -1082,9 +1082,10 @@ export function checkPackageSubpathExports(pkgJson, srcSubpaths, pkgLabel) {
 
 function discoverSubpaths(srcDir) {
   if (!existsSync(srcDir)) return []
-  return readdirSync(srcDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(resolve(srcDir, entry.name, 'index.ts')))
-    .map((entry) => entry.name)
+  return walkFiles(srcDir)
+    .map((file) => relative(srcDir, file).replaceAll('\\', '/'))
+    .filter((file) => file.endsWith('/index.ts'))
+    .map((file) => file.slice(0, -'/index.ts'.length))
     .sort()
 }
 

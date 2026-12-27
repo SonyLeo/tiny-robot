@@ -105,6 +105,7 @@ try {
   })
   const coreRootExport = corePkg.exports['.']
   assert(coreRootExport, 'core root export missing')
+  assert(corePkg.exports['./sender/editor'], 'core sender editor export missing')
   for (const { default: rel } of [coreRootExport.import, coreRootExport.require]) {
     const bundleText = fs.readFileSync(path.join(unpacked.core, rel), 'utf8')
     assert(!/['"]@floating-ui\/dom(?:\/[^'"]+)?['"]/.test(bundleText), `core: ${rel} must not import @floating-ui/dom`)
@@ -224,6 +225,12 @@ try {
     fs.symlinkSync(sourceDir, dest, process.platform === 'win32' ? 'junction' : 'dir')
   }
 
+  function linkEditorDependencies(nmRoot) {
+    for (const name of Object.keys(corePkg.dependencies).filter((name) => name.startsWith('@tiptap/'))) {
+      linkPackage(nmRoot, name, path.join(rootDir, 'packages/core/node_modules', name))
+    }
+  }
+
   // 6a. Isolated React consumer (NO vue anywhere in its node_modules!)
   const reactAppDir = path.join(tmpDir, 'consumer-react-no-vue')
   const reactNm = path.join(reactAppDir, 'node_modules')
@@ -282,6 +289,8 @@ try {
   copyPackage(reactNm, '@opentiny/tiny-robot-styles', unpacked.styles)
   copyPackage(reactNm, '@opentiny/tiny-robot-svgs', unpacked.svgs)
   copyPackage(reactNm, '@opentiny/tiny-robot-react', unpacked.react)
+  linkEditorDependencies(reactNm)
+  linkPackage(reactNm, '@tiptap/react', path.join(rootDir, 'packages/react/node_modules/@tiptap/react'))
   linkPackage(reactNm, '@floating-ui/dom', path.join(rootDir, 'packages/core/node_modules/@floating-ui/dom'))
   linkPackage(reactNm, 'react', path.join(rootDir, 'packages/react/node_modules/react'))
   linkPackage(reactNm, 'react-dom', path.join(rootDir, 'packages/react/node_modules/react-dom'))
@@ -324,6 +333,7 @@ import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
 import { IconButton } from '@opentiny/tiny-robot-react/icon-button'
 import { ThemeProvider } from '@opentiny/tiny-robot-react/theme-provider'
+import { Sender } from '@opentiny/tiny-robot-react/sender'
 import { IconDeepseek } from '@opentiny/tiny-robot-svgs/react'
 
 const models: readonly ReactModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
@@ -336,6 +346,7 @@ export function App() {
   return (
     <ThemeProvider defaultColorMode="dark">
       <IconButton type="button" aria-label="Deepseek" icon={<IconDeepseek />} />
+      <Sender modelValue="draft" onSubmit={(text) => text.toUpperCase()} />
       <TrModelSelector models={models} defaultValue="alpha" />
       <ModelSelector models={models} defaultValue="alpha" />
     </ThemeProvider>
@@ -398,6 +409,9 @@ import {
   type SenderWordCounterInput,
 } from '@opentiny/tiny-robot-core/sender'
 import { Anchor, TrModelSelector, useIsomorphicLayoutEffect } from '@opentiny/tiny-robot-react'
+import { createSenderEditorExtensions } from '@opentiny/tiny-robot-core/sender/editor'
+import { Sender } from '@opentiny/tiny-robot-react/sender'
+void [Sender, createSenderEditorExtensions()]
 import { ModelSelector } from '@opentiny/tiny-robot-react/model-selector'
 import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
@@ -495,6 +509,8 @@ export const check = [
         "const coreRoot = req('@opentiny/tiny-robot-core');",
         "const coreDom = req('@opentiny/tiny-robot-core/dom');",
         "const coreSender = req('@opentiny/tiny-robot-core/sender');",
+        "req('@opentiny/tiny-robot-core/sender/editor').createSenderEditorExtensions();",
+        "if (!req('@opentiny/tiny-robot-react/sender').Sender) throw new Error('CJS Sender missing');",
         assertDisjointCoreExports,
         assertSenderRules,
         "if (typeof coreRoot.processFiles !== 'function' || typeof coreDom.bindDropzone !== 'function') throw new Error('CJS DragOverlay Core exports missing');",
@@ -526,6 +542,9 @@ export const check = [
         "const coreRoot = await import('@opentiny/tiny-robot-core');",
         "const coreDom = await import('@opentiny/tiny-robot-core/dom');",
         "const coreSender = await import('@opentiny/tiny-robot-core/sender');",
+        "const { Sender } = await import('@opentiny/tiny-robot-react/sender');",
+        "const senderHtml = renderToString(React.createElement(Sender, { modelValue: 'draft' }));",
+        "if (!senderHtml.includes('tr-sender')) throw new Error('React Sender SSR failed');",
         assertDisjointCoreExports,
         assertSenderRules,
         "const reactMs = await import('@opentiny/tiny-robot-react/model-selector');",
@@ -570,7 +589,10 @@ export const check = [
   linkPackage(ngNm, '@floating-ui/dom', path.join(rootDir, 'packages/core/node_modules/@floating-ui/dom'))
   linkPackage(ngNm, '@angular/core', path.join(rootDir, 'packages/angular/node_modules/@angular/core'))
   linkPackage(ngNm, '@angular/common', path.join(rootDir, 'packages/angular/node_modules/@angular/common'))
+  linkPackage(ngNm, '@angular/forms', path.join(rootDir, 'packages/angular/node_modules/@angular/forms'))
   linkPackage(ngNm, '@angular/compiler', path.join(rootDir, 'packages/angular/node_modules/@angular/compiler'))
+  linkEditorDependencies(ngNm)
+  linkPackage(ngNm, 'unicode-segmenter', path.join(rootDir, 'packages/core/node_modules/unicode-segmenter'))
   linkPackage(ngNm, 'rxjs', path.join(rootDir, 'packages/angular/node_modules/rxjs'))
   linkPackage(ngNm, 'tslib', path.join(rootDir, 'packages/angular/node_modules/tslib'))
   assert(!fs.existsSync(path.join(ngNm, 'vue')), 'isolated Angular consumer must have no vue')
@@ -616,6 +638,7 @@ import {
   TrModelSelectorItemDirective,
   TrModelSelectorTriggerDirective,
   TrIconButtonDirective,
+  TrSenderComponent,
   TrThemeProviderComponent,
   useTheme,
   TrSvgIconDirective,
@@ -642,6 +665,7 @@ class ThemeToggle {
     TrDragOverlayContentDirective,
     TrDropzoneDirective,
     TrIconButtonDirective,
+    TrSenderComponent,
     TrThemeProviderComponent,
     ThemeToggle,
     TrSvgIconDirective,
@@ -654,6 +678,7 @@ class ThemeToggle {
   ],
   template: \`
     <tr-theme-provider defaultColorMode="dark">
+      <tr-sender modelValue="draft" (submit)="$event.toUpperCase()" />
       <button trIconButton [svgSize]="20" aria-label="Deepseek"><svg [trSvgIcon]="icon"></svg></button>
       <theme-toggle />
     </tr-theme-provider>

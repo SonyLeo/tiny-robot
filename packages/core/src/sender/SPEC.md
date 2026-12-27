@@ -3,17 +3,21 @@ component: Sender
 status: Active
 packages:
   - '@opentiny/tiny-robot-core'
+  - '@opentiny/tiny-robot-react'
+  - '@opentiny/tiny-robot-angular'
   - '@opentiny/tiny-robot'
-decisions: [DEC-0004, DEC-0006]
+decisions: [DEC-0004, DEC-0006, DEC-0008]
 ---
 
 # Sender Specification
 
 ## 1. Scope & Non-goals
 
-记录 Vue 新版 Sender 的迁移前契约。动作见 [Sender Actions](../sender-actions/SPEC.md)，附件见 [Attachments](../attachments/SPEC.md)。基线包含 #595 语音修复和 #604 SenderCompat 移除，范围依据 [DEC-0006](../../../../engineering/decisions/0006-remove-sender-compat-from-vue-baseline.md)。
+记录 Sender 三端迁移期间的共享编辑器契约。动作见 [Sender Actions](../sender-actions/SPEC.md)，附件见 [Attachments](../attachments/SPEC.md)。Vue 基线包含 #595 语音修复和 #604 SenderCompat 移除，范围依据 [DEC-0006](../../../../engineering/decisions/0006-remove-sender-compat-from-vue-baseline.md)。
 
 ## 2. Data Model & Public Contract
+
+第 2–6 节以 Vue 为完整行为基线。第一轮三端共享范围见第 8 节。
 
 - 根入口导出同一组件 Sender、TrSender 及 useSenderContext。Sender 暴露静态 Mention、Suggestion、Template 和便捷函数 mention、suggestion、template。
 - modelValue 优先于 defaultValue，包括显式空字符串。defaultValue 仅参与初始化。编辑变更依次发出 update:modelValue、input，外部值同步不回发相同文本。组合态的外部回写等待组合结束。
@@ -59,3 +63,23 @@ Vue 从编辑器读取模板正文和 Mention 状态，再调用 Core 纯规则�
 | SE-05 | 单行与多行插槽状态、编辑命令、真实提及与模板选项产生有序回执   | sender.e2e、SenderSlots、SenderLayoutRegression、SenderMentionTemplate、SenderTemplateBlock、SenderSuggestion |
 
 Core `sender` 单测验证内容、长度、提交资格及原生和回退分段。`SenderCore` CT 验证设置内容后立即提交的三种资格变化。共享 Vue `sender.e2e` 与应用 `basic-submit`、`ime-submit`、`attachments-submit` 验收提交及载荷。
+
+三端 `sender-editor.e2e` 通过构建产物验证组合输入与单次提交（SE-06）、静默外部同步、多实例和重挂载（SE-07）。
+
+## 8. Shared Editor Layer
+
+首轮覆盖文本编辑、纯文本粘贴、组合输入、字符串同步、字数限制、提交、清空、加载与取消。React 和 Angular 提供原生按钮。结构化节点、附件、语音、插槽和完整视觉布局沿用 Vue 基线，留到后续阶段迁移。
+
+| 端      | 入口              | 宿主写入                       | 编辑回执                           | 提交回执                |
+| ------- | ----------------- | ------------------------------ | ---------------------------------- | ----------------------- |
+| Vue     | TrSender          | modelValue                     | update:modelValue                  | submit 的首个参数为正文 |
+| React   | Sender / TrSender | modelValue                     | onUpdate                           | onSubmit(text)          |
+| Angular | TrSenderComponent | modelValue 或 Forms writeValue | modelValueChange 或 Forms onChange | submit 输出正文         |
+
+每个实例独立创建编辑器。defaultValue 仅在初始化且宿主未传值时生效。外部值与当前文本相等时保留选区。组合输入中收到多个外部值，结束后应用最新值。用户编辑回初始值或空串时仍要发出更新。程序化提交与键盘提交读取当前文档，提交后保留正文。
+
+- `@opentiny/tiny-robot-core/sender` 提供提交和动作纯规则。`@opentiny/tiny-robot-core/sender/editor` 提供 `createSenderEditorExtensions`、`ImeGuard`、`normalizeSenderPasteText` 和 `handleSenderPlainTextPaste`。
+- 共享层只依赖 Tiptap、ProseMirror 和平台无关的 Core 规则，不依赖 Vue、React 或 Angular，也不创建 Editor DOM。
+- 框架适配器负责 Editor 实例创建、挂载、销毁、NodeView、浮层和生命周期事件。框架扩展通过 `createSenderEditorExtensions({ extensions })` 注入。
+- 公开值继续使用字符串 `modelValue`。外部同步使用 `emitUpdate: false`，组合输入期间由适配器暂存外部值并在组合结束后应用。
+- Angular 的 Forms 桥接不能替代 Sender adapter 的同步逻辑。adapter 必须处理 appended transaction、disabled、Editor 重挂载和每实例清理。

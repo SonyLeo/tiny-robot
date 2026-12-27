@@ -10,6 +10,7 @@
   "dependencies": {
     "@angular/common": "catalog:angular",
     "@angular/core": "catalog:angular",
+    "@angular/forms": "catalog:angular",
     "@angular/platform-browser": "catalog:angular",
     "@opentiny/tiny-robot-angular": "workspace:*",
     "@opentiny/tiny-robot-styles": "workspace:*",

@@ -269,6 +269,18 @@ test('checkPackageSubpathExports enforces ESM/CJS export parity with src/*/index
   }
   assert.deepEqual(checkPackageSubpathExports(validPkg, ['dom'], 'packages/core'), [])
 
+  const editorExport = {
+    import: { types: './dist/sender/editor/index.d.ts', default: './dist/sender/editor/index.js' },
+    require: { types: './dist/sender/editor/index.d.cts', default: './dist/sender/editor/index.cjs' },
+  }
+  const nestedPkg = { exports: { ...validPkg.exports, './sender/editor': editorExport } }
+  assert.deepEqual(checkPackageSubpathExports(nestedPkg, ['dom', 'sender/editor'], 'packages/core'), [])
+  assert.ok(
+    checkPackageSubpathExports(nestedPkg, ['dom'], 'packages/core').some((message) =>
+      message.includes('src/sender/editor/index.ts'),
+    ),
+  )
+
   const brokenPkg = {
     exports: {
       '.': {

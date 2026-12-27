@@ -6,4 +6,5 @@ export * from './model-selector/store'
 export * from './drag-overlay'
 export * from './icon-button'
 export * from './theme-provider'
+// Keep Tiptap and DOM types isolated in the sender/editor subpath.
 export * from './sender'
