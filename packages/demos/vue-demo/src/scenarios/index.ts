@@ -15,6 +15,7 @@ import LayoutProxyScrollbarScenario from './LayoutProxyScrollbarScenario.vue'
 import ModelSelectorScenario from './ModelSelectorScenario.vue'
 import SenderActionsScenario from './SenderActionsScenario.vue'
 import SenderScenario from './SenderScenario.vue'
+import SenderBusinessScenario from './SenderBusinessScenario.vue'
 import ThemeProviderScenario from './ThemeProviderScenario.vue'
 
 /**
@@ -38,6 +39,7 @@ export const VUE_SCENARIOS: Record<string, Component> = Object.assign(Object.cre
   'icon-button': IconButtonScenario,
   'model-selector': ModelSelectorScenario,
   sender: SenderScenario,
+  'sender-business': SenderBusinessScenario,
   'sender-actions': SenderActionsScenario,
   'theme-provider': ThemeProviderScenario,
 })

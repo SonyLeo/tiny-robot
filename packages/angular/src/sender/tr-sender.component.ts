@@ -18,7 +18,13 @@ import {
   EnvironmentInjector,
 } from '@angular/core'
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms'
-import { canSubmitSender, countGraphemes, hasSenderEditorContent } from '@opentiny/tiny-robot-core/sender'
+import {
+  canSubmitSender,
+  countGraphemes,
+  hasSenderEditorContent,
+  hasSenderContent,
+} from '@opentiny/tiny-robot-core/sender'
+import { createSenderContentRegistry } from '@opentiny/tiny-robot-core/sender/content'
 import {
   createSenderEditorExtensions,
   handleSenderPlainTextPaste,
@@ -33,6 +39,8 @@ import {
 } from '@opentiny/tiny-robot-core/sender/editor'
 import { createAngularNodeView } from './node-views'
 import { createAngularPopup } from './popup'
+import { SENDER_CONTEXT, type SenderActionConfig } from './context'
+import { TrDefaultActionButtonsComponent, TrWordCounterComponent } from './actions'
 
 export type SenderMode = 'single' | 'multiple'
 export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
@@ -42,20 +50,25 @@ export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
   selector: 'tr-sender',
   exportAs: 'trSender',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TrDefaultActionButtonsComponent, TrWordCounterComponent],
   host: { class: 'tr-sender tr-sender-native' },
-  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => TrSenderComponent), multi: true }],
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => TrSenderComponent), multi: true },
+    { provide: SENDER_CONTEXT, useExisting: forwardRef(() => TrSenderComponent) },
+  ],
   template: `
     <div #editorHost class="tr-sender-editor-host" [attr.data-mode]="currentMode()"></div>
+    <ng-content />
     <div class="tr-sender-actions">
-      @if (loading()) {
-        <button type="button" aria-label="Cancel" [disabled]="submitDisabled()" (click)="cancel()">Cancel</button>
-      } @else {
-        @if (hasEditorContent()) {
-          <button type="button" aria-label="Clear" [disabled]="isDisabled()" (click)="clear()">Clear</button>
-        }
-        <button type="button" aria-label="Submit" [disabled]="!canSubmit()" (click)="submit()">Submit</button>
+      <ng-content select="[senderActionsInline]" />
+      <tr-default-action-buttons />
+      @if (maxLength()) {
+        <tr-word-counter />
       }
     </div>
+    @if (currentMode() === 'multiple') {
+      <ng-content select="[senderFooter]" /><ng-content select="[senderFooterRight]" />
+    }
   `,
 })
 export class TrSenderComponent implements ControlValueAccessor {
@@ -69,12 +82,22 @@ export class TrSenderComponent implements ControlValueAccessor {
   readonly loading = input(false)
   readonly maxLength = input<number>()
   readonly submitDisabled = input(false)
+  readonly clearable = input(true)
+  readonly showWordLimit = input(false)
+  readonly alwaysShowSubmit = input(true)
+  readonly hasExternalContent = input(false)
+  readonly stopText = input<string>()
+  readonly defaultActions = input<{ submit?: SenderActionConfig; clear?: SenderActionConfig }>()
   readonly extensions = input<AnyExtension[]>([])
 
   readonly modelValueChange = output<string>()
   readonly input = output<string>()
   readonly submitted = output<string>({ alias: 'submit' })
-  readonly structuredSubmit = output<{ text: string; structuredData?: StructuredDataItem[] }>()
+  readonly structuredSubmit = output<{
+    text: string
+    structuredData?: StructuredDataItem[]
+    extra?: { externalPayloads: Array<{ source: string; payload: unknown }> }
+  }>()
   readonly canceled = output<void>({ alias: 'cancel' })
   readonly cleared = output<void>()
   readonly focused = output<FocusEvent>()
@@ -87,6 +110,8 @@ export class TrSenderComponent implements ControlValueAccessor {
   private readonly editorState = signal<Editor | null>(null)
   private readonly textState = signal('')
   private readonly documentVersion = signal(0)
+  private readonly registryVersion = signal(0)
+  private readonly registry = createSenderContentRegistry()
   private readonly formDisabled = signal(false)
   private composing = false
   private pendingExternal: string | undefined
@@ -107,14 +132,35 @@ export class TrSenderComponent implements ControlValueAccessor {
     return hasSenderEditorContent(text, !text.trim() && getMentions(editor).length > 0)
   })
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled())
+  readonly characterCount = computed(() => {
+    this.documentVersion()
+    const editor = this.editorState()
+    return editor && !editor.isDestroyed ? countGraphemes(getTextWithTemplates(editor)) : 0
+  })
+  readonly hasContent = computed(() => {
+    this.registryVersion()
+    return hasSenderContent({
+      hasEditorContent: this.hasEditorContent(),
+      hasRegisteredContent: this.registry.hasContent(),
+      hasExternalContent: this.hasExternalContent(),
+    })
+  })
+  readonly registerContent = this.registry.registerContent
+  readonly notifyContent = this.registry.notify
   readonly canSubmit = computed(() => {
     if (this.isDisabled() || this.loading()) return false
     this.documentVersion()
+    this.registryVersion()
     const editor = this.editorState()
     return this.canSubmitText(editor && !editor.isDestroyed ? getTextWithTemplates(editor) : this.content())
   })
 
   constructor() {
+    const unsubscribe = this.registry.subscribe(() => this.registryVersion.update((version) => version + 1))
+    this.destroyRef.onDestroy(() => {
+      unsubscribe()
+      this.registry.dispose()
+    })
     afterNextRender(() => this.mountEditor())
     effect(() => this.currentMode.set(this.mode()))
     effect(() => {
@@ -149,12 +195,13 @@ export class TrSenderComponent implements ControlValueAccessor {
     if (!editor || editor.isDestroyed || !this.canSubmitText(getTextWithTemplates(editor))) return false
     const submission = getSenderSubmission(editor)
     this.submitted.emit(submission.text)
-    this.structuredSubmit.emit(submission)
+    const externalPayloads = this.registry.getPayloads()
+    this.structuredSubmit.emit(externalPayloads.length ? { ...submission, extra: { externalPayloads } } : submission)
     return true
   }
 
   cancel(): void {
-    if (!this.submitDisabled()) this.canceled.emit()
+    if (!this.submitDisabled() && !this.defaultActions()?.submit?.disabled) this.canceled.emit()
   }
 
   clear(): void {
@@ -204,13 +251,13 @@ export class TrSenderComponent implements ControlValueAccessor {
         text,
         !text.trim() && !!this.editorState() && getMentions(this.editorState()!).length > 0,
       ),
-      hasRegisteredContent: false,
-      hasExternalContent: false,
+      hasRegisteredContent: this.registry.hasContent(),
+      hasExternalContent: this.hasExternalContent(),
       characterCount: maxLength ? countGraphemes(text) : 0,
       maxLength,
       disabled: this.disabled() || this.formDisabled(),
       loading: this.loading(),
-      submitDisabled: this.submitDisabled(),
+      submitDisabled: this.submitDisabled() || !!this.defaultActions()?.submit?.disabled,
     })
   }
 

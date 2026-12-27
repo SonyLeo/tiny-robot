@@ -25,12 +25,18 @@ Angular 的同步需要从 appended transaction 的最终文档回发，并在 Z
 4. Angular 直接创建 Editor，提供自有同步 adapter 和可选 Forms 桥接。结构化节点使用 Angular 原生组件 NodeView，由实例负责组件视图挂载和销毁。
 5. Mention、Suggestion、Template 的 Schema、命令、插件状态及有序序列化放在共享编辑器子路径。各框架注入自己的 NodeView 和浮层，插件 key 跨适配器共用。保留 Vue 的既有提交语义，React 在提交回调增加结构化数据，Angular 增加独立的 structuredSubmit 输出并保留字符串 submit。
 
+6. 每个 Sender 实例提供独立的内容注册上下文。Core 共享载荷判空、顺序、动作状态、上传校验、附件归一化与转写会话规则。适配器负责订阅更新、事件交付、编辑器写入与卸载。依赖浏览器类型的能力放在独立子路径。
+7. 结构化文档和外部内容分别随第二参数和可选第三参数提交。Angular 将两者放入 structuredSubmit，字符串 submit 继续服务现有消费者。附件列表和自定义语音服务由宿主管理。
+
 ## Alternatives
 
 - 完整复制 Vue Sender 会造成 Schema、IME 和提交规则分叉，因此选择抽取共享扩展和纯规则。
 - 包含框架生命周期的共享 Editor 包会引入 Vue、React 或 Angular 运行时耦合，因此生命周期由各端管理。
 - 首轮引入 revision、changeId 和 ack 协议会扩大受控值迁移范围，当前继续沿用字符串模型。
 - Angular 使用现有 Tiptap Editor 与 Angular 组件生命周期构造 NodeView，避免为节点渲染增加额外框架适配依赖。
+
+- 以来源名作为注册表键会覆盖同名附件列表。每次注册使用独立身份，收集时才读取当前值，避免跨实例和过期载荷。
+- 将附件写入编辑文档会改变字数、清空和结构化节点的顺序。独立注册允许纯附件提交并保留原生 File。
 
 ## Consequences
 
@@ -46,6 +52,8 @@ Angular 的同步需要从 appended transaction 的最终文档回发，并在 Z
 4. 抽取单一样式源，验证自动高度、插槽布局、主题、视觉基线与应用集成。
 
 ## References
+
+- 业务动作与附件契约位于 packages/core/src/sender-actions/SPEC.md 和 packages/core/src/attachments/SPEC.md
 
 - 组件契约位于 packages/core/src/sender/SPEC.md
 - 共享层位于 packages/core/src/sender/editor/

@@ -4,14 +4,16 @@ status: Active
 packages:
   - '@opentiny/tiny-robot-core'
   - '@opentiny/tiny-robot'
-decisions: [DEC-0004]
+  - '@opentiny/tiny-robot-react'
+  - '@opentiny/tiny-robot-angular'
+decisions: [DEC-0004, DEC-0008]
 ---
 
 # Sender Actions Specification
 
 ## 1. Scope & Non-goals
 
-记录 [Sender](../sender/SPEC.md) 的七个 Vue 动作。七个组件均有根入口原名及 Tr 别名。动作产物入口另有 useSpeechHandler 和 WebSpeechHandler。
+三端按 [Sender](../sender/SPEC.md) 的实例上下文提供以下七个动作。Vue 根入口保留原名及 Tr 别名，动作产物入口另有 useSpeechHandler 和 WebSpeechHandler。React 使用组件属性与回调，Angular 使用独立组件的输入和输出。宿主负责文件上传和自定义语音服务。
 
 ## 2. Data Model & Public Contract
 
@@ -49,6 +51,10 @@ ActionButton 支持 icon，DefaultActionButtons 支持 prepend。VoiceButton 的
 - 语音处理器与回调按实例归属。新会话和错误清空累计文本，卸载清理延迟任务、原生监听和活跃录制。宿主管理自定义处理器的外部资源。
 
 ## 7. Verification & References
+
+三端使用相同的浏览器操作验收 SA-01 至 SA-07。文件选择使用真实 File，语音场景通过自定义处理器交付开始、失败、分片和结束，校验事件顺序与最终提交正文。浏览器原生识别的索引去重、停止后回调及清理在单测和 Vue CT 中验证。
+
+React 和 Angular 的早期 Sender 默认在正文非空时显示清空按钮，空白时保留禁用的发送按钮。为兼容现有调用方，两端保留这些默认值；显式设置 clearable=false、alwaysShowSubmit=false 时采用 Vue 的动作显隐行为。
 
 SA-01 至 SA-07 由同名共享 E2E 和上表 Vue CT 验收。语言优先级、增量、停止后 final、错误恢复、卸载、替换和 autoInsert=false 复用 #595 的 SenderVoiceRecognition。VIS-04 对应 sender/action-states 桌面亮暗场景。
 

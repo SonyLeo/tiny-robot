@@ -8,6 +8,13 @@ export {
   type SenderSubmitType,
 } from './Sender'
 export { Mention, Suggestion, Template, mention, suggestion, template } from './extensions'
+export * from './actions'
+export * from './attachments'
+export * from './voice'
+export { useSenderContext, useSenderContentRegistration } from './context'
+export type { SenderActionConfig, SenderContextValue } from './context'
+export type { Attachment, FileTypeMatcher } from '@opentiny/tiny-robot-core/attachments'
+export type { SpeechCallbacks, SpeechHandler, SpeechConfig, SpeechState } from '@opentiny/tiny-robot-core/sender/speech'
 export type {
   MentionItem,
   SenderSuggestionItem,

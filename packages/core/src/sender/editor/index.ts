@@ -1,6 +1,7 @@
 export { createSenderEditorExtensions } from './extensions'
 export { hasCompositionTransaction, ImeGuard, isImeKeyEvent } from './ime'
 export { handleSenderPlainTextPaste, insertSenderPlainText, normalizeSenderPasteText } from './paste'
+export { createSpeechEditorSession } from './speech'
 export type { SenderEditorExtension, SenderEditorExtensionOptions, SenderEditorMode } from './types'
 export * from './structured/types'
 export * from './structured/constants'

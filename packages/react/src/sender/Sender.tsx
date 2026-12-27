@@ -28,6 +28,10 @@ import {
   type Ref,
 } from 'react'
 import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect'
+import { createSenderContentRegistry } from '@opentiny/tiny-robot-core/sender/content'
+import { SenderContext, type SenderActionConfig } from './context'
+import { DefaultActionButtons, WordCounter } from './actions'
+import type { ReactNode } from 'react'
 
 export type SenderMode = 'single' | 'multiple'
 export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
@@ -60,6 +64,15 @@ export interface SenderProps extends Omit<
   disabled?: boolean
   loading?: boolean
   maxLength?: number
+  clearable?: boolean
+  showWordLimit?: boolean
+  alwaysShowSubmit?: boolean
+  hasExternalContent?: boolean
+  stopText?: string
+  defaultActions?: { submit?: SenderActionConfig; clear?: SenderActionConfig }
+  actionsInline?: ReactNode
+  footer?: ReactNode
+  footerRight?: ReactNode
   extensions?: AnyExtension[]
   onUpdate?: (value: string) => void
   onChange?: (value: string) => void
@@ -83,6 +96,16 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
     disabled = false,
     loading = false,
     maxLength,
+    clearable = true,
+    showWordLimit = false,
+    alwaysShowSubmit = true,
+    hasExternalContent = false,
+    stopText,
+    defaultActions,
+    actionsInline,
+    footer,
+    footerRight,
+    children,
     extensions,
     onUpdate,
     onChange,
@@ -109,6 +132,9 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   const enterkeyhintRef = useRef(enterkeyhint)
   const placeholderRef = useRef(placeholder)
   const [contentVersion, setContentVersion] = useState(0)
+  const [registry] = useState(createSenderContentRegistry)
+  const [registryVersion, setRegistryVersion] = useState(0)
+  useIsomorphicLayoutEffect(() => registry.subscribe(() => setRegistryVersion((version) => version + 1)), [registry])
   const [currentMode, setCurrentMode] = useState(mode)
   useIsomorphicLayoutEffect(() => {
     callbacks.current = { onUpdate, onChange, onInput, onFocus, onBlur, onSubmit, onClear, onCancel }
@@ -234,24 +260,26 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
     const text = getTextWithTemplates(editor)
     return canSubmitSender({
       hasEditorContent: hasSenderEditorContent(text, !text.trim() && getMentions(editor).length > 0),
-      hasRegisteredContent: false,
-      hasExternalContent: false,
+      hasRegisteredContent: registry.hasContent(),
+      hasExternalContent,
       characterCount: maxLength ? countGraphemes(text) : 0,
       maxLength,
       disabled,
       loading,
-      submitDisabled: false,
+      submitDisabled: !!defaultActions?.submit?.disabled,
     })
-  }, [disabled, editor, loading, maxLength])
+  }, [disabled, editor, loading, maxLength, hasExternalContent, defaultActions, registry])
 
   const submit = useCallback(() => {
     if (!canSubmitNow()) return false
     if (!editor || editor.isDestroyed) return false
     const { text, structuredData } = getSenderSubmission(editor)
-    if (structuredData) callbacks.current.onSubmit?.(text, structuredData)
+    const externalPayloads = registry.getPayloads()
+    if (externalPayloads.length) callbacks.current.onSubmit?.(text, structuredData, { externalPayloads })
+    else if (structuredData) callbacks.current.onSubmit?.(text, structuredData)
     else callbacks.current.onSubmit?.(text)
     return true
-  }, [canSubmitNow, editor])
+  }, [canSubmitNow, editor, registry])
   useIsomorphicLayoutEffect(() => {
     submitRef.current = submit
   }, [submit])
@@ -294,7 +322,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   }, [disabled, editor])
 
   const cancel = useCallback(() => callbacks.current.onCancel?.(), [])
-  const canSubmit = useMemo(() => canSubmitNow(), [canSubmitNow, contentVersion])
+  const canSubmit = useMemo(() => canSubmitNow(), [canSubmitNow, contentVersion, registryVersion])
   const handle: SenderHandle = useMemo(
     () => ({
       editor,
@@ -316,40 +344,59 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   const hasContent = editor
     ? hasSenderContent({
         hasEditorContent: hasSenderEditorContent(editorText, !editorText.trim() && getMentions(editor).length > 0),
-        hasRegisteredContent: false,
-        hasExternalContent: false,
+        hasRegisteredContent: registry.hasContent(),
+        hasExternalContent,
       })
     : false
+  const editorContent = editor
+    ? hasSenderEditorContent(editorText, !editorText.trim() && getMentions(editor).length > 0)
+    : false
+  const context = {
+    editor,
+    disabled,
+    loading,
+    canSubmit,
+    hasContent,
+    hasEditorContent: editorContent,
+    characterCount: countGraphemes(editorText),
+    maxLength,
+    clearable,
+    showWordLimit,
+    alwaysShowSubmit,
+    stopText,
+    defaultActions,
+    submit,
+    clear,
+    cancel,
+    registerContent: registry.registerContent,
+    notifyContent: registry.notify,
+  }
   return (
-    <div
-      {...attrs}
-      className={[
-        'tr-sender',
-        'tr-sender-native',
-        currentMode === 'multiple' && 'is-multiple',
-        disabled && 'is-disabled',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <EditorContent editor={editor} data-testid="sender-editor-content" />
-      {loading && (
-        <button type="button" aria-label="Cancel" onClick={cancel}>
-          Cancel
-        </button>
-      )}
-      {!loading && hasContent && (
-        <button type="button" aria-label="Clear" disabled={disabled} onClick={clear}>
-          Clear
-        </button>
-      )}
-      {!loading && (
-        <button type="button" aria-label="Submit" disabled={!canSubmit} onClick={submit}>
-          Submit
-        </button>
-      )}
-    </div>
+    <SenderContext.Provider value={context}>
+      <div
+        {...attrs}
+        className={[
+          'tr-sender',
+          'tr-sender-native',
+          currentMode === 'multiple' && 'is-multiple',
+          disabled && 'is-disabled',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <EditorContent editor={editor} data-testid="sender-editor-content" />
+        {children}
+        <DefaultActionButtons prepend={actionsInline} />
+        {maxLength ? <WordCounter /> : null}
+        {currentMode === 'multiple' && (
+          <>
+            {footer}
+            {footerRight}
+          </>
+        )}
+      </div>
+    </SenderContext.Provider>
   )
 })
 

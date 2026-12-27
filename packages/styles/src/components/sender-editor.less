@@ -63,3 +63,148 @@
   background: transparent;
   color: var(--tr-sender-mention-color);
 }
+
+.tr-action-button-native {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tr-action-button-size, 32px);
+  min-height: var(--tr-action-button-size, 32px);
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tr-text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.tr-action-button-native:hover:not(:disabled),
+.tr-action-button-native.active {
+  background: var(--tr-sender-button-hover-bg, rgba(0, 0, 0, 0.08));
+}
+
+.tr-action-button-native:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tr-sender-native .tr-default-action-buttons,
+.tr-sender-native .tr-action-buttons-group,
+.tr-sender-native .tr-sender-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tr-sender-native .is-over-limit {
+  color: var(--tr-color-error);
+}
+
+.tr-attachments-native {
+  max-width: 100%;
+  color: var(--tr-attachments-title-color);
+}
+
+.tr-attachments-native .tr-attachments__file-list {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tr-attachments-native .tr-attachments__file-list.no-wrap {
+  overflow-x: auto;
+  padding: 8px 0;
+}
+
+.tr-attachments-native .tr-attachments__file-list.wrap {
+  flex-wrap: wrap;
+}
+
+.tr-attachments-native .tr-file-card,
+.tr-attachments-native .tr-file-card--picture {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  margin: 0 8px 8px 0;
+  border: 1px solid var(--tr-attachments-card-border-color);
+  border-radius: 8px;
+  background: var(--tr-attachments-card-bg);
+}
+
+.tr-attachments-native .tr-file-card {
+  display: flex;
+  align-items: center;
+  width: 192px;
+  min-height: 56px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.tr-attachments-native .tr-file-card--picture {
+  width: 60px;
+  height: 60px;
+}
+
+.tr-attachments-native .tr-file-card__icon {
+  flex: 0 0 40px;
+  margin-right: 8px;
+}
+
+.tr-attachments-native .tr-file-card__content {
+  min-width: 0;
+}
+
+.tr-attachments-native .tr-file-card__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tr-attachments-native .tr-file-card__close-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  border: 0;
+  border-radius: 50%;
+  color: var(--tr-attachments-close-icon-color);
+  background: var(--tr-attachments-card-bg);
+  cursor: pointer;
+}
+
+.tr-attachments-native .tr-file-card__picture-container,
+.tr-attachments-native .tr-file-card__picture-container img {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.tr-attachments-native .tr-file-card__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tr-attachments-native .tr-image-preview {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--tr-attachments-status-overlay-bg);
+}
+
+.tr-attachments-native .tr-image-preview > img {
+  max-width: 70vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+.tr-attachments-native .tr-image-preview button img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}

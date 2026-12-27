@@ -38,6 +38,36 @@
         "default": "./dist/sender/index.cjs"
       }
     },
+    "./sender/content": {
+      "import": {
+        "types": "./dist/sender/content/index.d.ts",
+        "default": "./dist/sender/content/index.js"
+      },
+      "require": {
+        "types": "./dist/sender/content/index.d.cts",
+        "default": "./dist/sender/content/index.cjs"
+      }
+    },
+    "./sender/speech": {
+      "import": {
+        "types": "./dist/sender/speech/index.d.ts",
+        "default": "./dist/sender/speech/index.js"
+      },
+      "require": {
+        "types": "./dist/sender/speech/index.d.cts",
+        "default": "./dist/sender/speech/index.cjs"
+      }
+    },
+    "./attachments": {
+      "import": {
+        "types": "./dist/attachments/index.d.ts",
+        "default": "./dist/attachments/index.js"
+      },
+      "require": {
+        "types": "./dist/attachments/index.d.cts",
+        "default": "./dist/attachments/index.cjs"
+      }
+    },
     "./sender/editor": {
       "import": {
         "types": "./dist/sender/editor/index.d.ts",

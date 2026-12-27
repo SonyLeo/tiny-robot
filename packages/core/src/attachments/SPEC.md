@@ -3,14 +3,17 @@ component: Attachments
 status: Active
 packages:
   - '@opentiny/tiny-robot'
-decisions: [DEC-0004]
+  - '@opentiny/tiny-robot-core'
+  - '@opentiny/tiny-robot-react'
+  - '@opentiny/tiny-robot-angular'
+decisions: [DEC-0004, DEC-0008]
 ---
 
 # Attachments Specification
 
 ## 1. Scope & Non-goals
 
-Vue 附件列表的迁移前契约。宿主管理上传、重试结果和外部数据回写。
+Vue、React 与 Angular 共用附件归一化规则。宿主管理上传、重试结果和外部数据回写。独立使用时提供列表操作，在 [Sender](../sender/SPEC.md) 内自动注册当前列表并随组件卸载注销。
 
 ## 2. Data Model & Public Contract
 
@@ -32,6 +35,8 @@ Vue 附件列表的迁移前契约。宿主管理上传、重试结果和外部�
 - wrap=false 时列表自身横向滚动，320px 容器保持宽度，末项及其重试按钮完整可达。
 
 ## 4. Verification
+
+- AT-04 三端验证附件独立操作与 Sender 提交。React 回调按 Vue 参数顺序传值，Angular 将双参数事件封装为 { event, file }，宿主可同步取消默认行为。单参数事件保留原始值。
 
 - AT-01 验收重试、失败参数、宿主回写及下载签名。AT-02 验收移除顺序、父级清空及禁用。AT-03 验收真实滚动与末项互动。
 - Vue CT、公开类型检查及共享 E2E 对照 5085133a4。复用应用层 Attachments 与 Sender 附件提交测试，以及 attachments/files-and-status 正式图。VIS-03 对应 attachments/no-wrap-end。

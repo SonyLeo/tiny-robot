@@ -6,6 +6,7 @@ import { ModelSelectorScenarioComponent } from './model-selector-scenario.compon
 import { DragOverlayScenarioComponent } from './drag-overlay-scenario.component'
 import { ThemeProviderScenarioComponent } from './theme-provider-scenario.component'
 import { SenderScenarioComponent } from './sender-scenario.component'
+import { SenderBusinessScenarioComponent } from './sender-business-scenario.component'
 
 /**
  * Component harness scenario registry (`/?component=<name>`).
@@ -20,4 +21,5 @@ export const ANGULAR_SCENARIOS: Record<string, Type<unknown>> = Object.assign(Ob
   'icon-button': IconButtonScenarioComponent,
   'theme-provider': ThemeProviderScenarioComponent,
   sender: SenderScenarioComponent,
+  'sender-business': SenderBusinessScenarioComponent,
 })

@@ -408,10 +408,12 @@ import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
 import { IconButton } from '@opentiny/tiny-robot-react/icon-button'
 import { ThemeProvider } from '@opentiny/tiny-robot-react/theme-provider'
-import { Sender, mention, suggestion, template } from '@opentiny/tiny-robot-react/sender'
+import { Sender, Attachments, UploadButton, VoiceButton, mention, suggestion, template, type Attachment, type SpeechHandler } from '@opentiny/tiny-robot-react/sender'
 import { IconDeepseek } from '@opentiny/tiny-robot-svgs/react'
 
 const models: readonly ReactModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
+const files: Attachment[] = [{ id: 'note', url: '/note.txt' }]
+const speech: SpeechHandler = { isSupported: () => true, start: () => {}, stop: () => {} }
 
 export function App() {
   useIsomorphicLayoutEffect(() => {
@@ -422,6 +424,7 @@ export function App() {
     <ThemeProvider defaultColorMode="dark">
       <IconButton type="button" aria-label="Deepseek" icon={<IconDeepseek />} />
       <Sender modelValue="draft" extensions={[mention([{ label: 'Ada', value: 'engineer' }]), suggestion([{ content: 'Java' }]), template([])]} onSubmit={(text, data) => { text.toUpperCase(); void data }} />
+      <Sender onSubmit={(text, data, extra) => { void [text, data, extra?.externalPayloads] }} actionsInline={<><UploadButton onSelect={(selected) => selected.map(file => file.name)} /><VoiceButton speechConfig={{ customHandler: speech }} /></>}><Attachments items={files} onItemsChange={(items) => items.map(file => file.id)} /></Sender>
       <TrModelSelector models={models} defaultValue="alpha" />
       <ModelSelector models={models} defaultValue="alpha" />
     </ThemeProvider>
@@ -485,8 +488,11 @@ import {
 } from '@opentiny/tiny-robot-core/sender'
 import { Anchor, TrModelSelector, useIsomorphicLayoutEffect } from '@opentiny/tiny-robot-react'
 import { createSenderEditorExtensions, BaseMention, BaseSuggestion, BaseTemplate, getSenderSubmission } from '@opentiny/tiny-robot-core/sender/editor'
+import { createSenderContentRegistry } from '@opentiny/tiny-robot-core/sender/content'
+import { normalizeAttachments } from '@opentiny/tiny-robot-core/attachments'
+import { createSpeechSessionController } from '@opentiny/tiny-robot-core/sender/speech'
 import { Sender } from '@opentiny/tiny-robot-react/sender'
-void [Sender, createSenderEditorExtensions(), BaseMention, BaseSuggestion, BaseTemplate, getSenderSubmission]
+void [Sender, createSenderEditorExtensions(), BaseMention, BaseSuggestion, BaseTemplate, getSenderSubmission, createSenderContentRegistry, normalizeAttachments, createSpeechSessionController]
 import { ModelSelector } from '@opentiny/tiny-robot-react/model-selector'
 import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
@@ -714,6 +720,9 @@ import {
   TrModelSelectorTriggerDirective,
   TrIconButtonDirective,
   TrSenderComponent,
+  TrAttachmentsComponent,
+  TrUploadButtonComponent,
+  TrVoiceButtonComponent,
   mention,
   suggestion,
   template,
@@ -744,6 +753,9 @@ class ThemeToggle {
     TrDropzoneDirective,
     TrIconButtonDirective,
     TrSenderComponent,
+    TrAttachmentsComponent,
+    TrUploadButtonComponent,
+    TrVoiceButtonComponent,
     TrThemeProviderComponent,
     ThemeToggle,
     TrSvgIconDirective,
@@ -756,7 +768,11 @@ class ThemeToggle {
   ],
   template: \`
     <tr-theme-provider defaultColorMode="dark">
-      <tr-sender modelValue="draft" [extensions]="senderExtensions" (submit)="$event.toUpperCase()" (structuredSubmit)="$event.text.toUpperCase()" />
+      <tr-sender modelValue="draft" [extensions]="senderExtensions" (submit)="$event.toUpperCase()" (structuredSubmit)="$event.text.toUpperCase()">
+        <tr-attachments [items]="files" (itemsChange)="acceptItems($event)" />
+        <tr-upload-button (select)="accept($event)" />
+        <tr-voice-button (speechFinal)="$event.toUpperCase()" />
+      </tr-sender>
       <button trIconButton [svgSize]="20" aria-label="Deepseek"><svg [trSvgIcon]="icon"></svg></button>
       <theme-toggle />
     </tr-theme-provider>
@@ -791,6 +807,8 @@ export class SmokeComponent {
   readonly trusted = isRawSvgIconDescriptor(IconDeepseek)
   readonly models: readonly AngularModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
   readonly senderExtensions = [mention([{ label: 'Ada', value: 'engineer' }]), suggestion([{ content: 'Java' }]), template([])]
+  readonly files = [{ id: 'note', url: '/note.txt' }]
+  acceptItems(files: { id?: string }[]) { return files.map(file => file.id) }
   accept(files: File[]) { return files.map((file) => file.name) }
   label(isDragging: boolean) { return isDragging ? 'Drop files' : '' }
 }
