@@ -10,6 +10,11 @@ import {
   createSenderEditorExtensions,
   handleSenderPlainTextPaste,
   isImeKeyEvent,
+  getSenderSubmission,
+  getMentions,
+  getTextWithTemplates,
+  isSenderStructuredPopupActive,
+  type StructuredDataItem,
 } from '@opentiny/tiny-robot-core/sender/editor'
 import {
   forwardRef,
@@ -61,7 +66,7 @@ export interface SenderProps extends Omit<
   onInput?: (value: string) => void
   onFocus?: (event: FocusEvent) => void
   onBlur?: (event: FocusEvent) => void
-  onSubmit?: (text: string, structuredData?: unknown, extra?: SenderSubmitExtra) => void
+  onSubmit?: (text: string, structuredData?: StructuredDataItem[], extra?: SenderSubmitExtra) => void
   onClear?: () => void
   onCancel?: () => void
   editorRef?: Ref<Editor | null>
@@ -187,6 +192,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
         },
         handleKeyDown: (view, event) => {
           if (composing.current || isImeKeyEvent(event, view)) return false
+          if (editor && isSenderStructuredPopupActive(editor)) return false
           if (event.key !== 'Enter') return false
           const hasModifier = event.ctrlKey || event.metaKey
           const shouldSubmit =
@@ -225,9 +231,9 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
 
   const canSubmitNow = useCallback(() => {
     if (!editor || editor.isDestroyed || disabled || loading) return false
-    const text = editor.getText()
+    const text = getTextWithTemplates(editor)
     return canSubmitSender({
-      hasEditorContent: hasSenderEditorContent(text, false),
+      hasEditorContent: hasSenderEditorContent(text, !text.trim() && getMentions(editor).length > 0),
       hasRegisteredContent: false,
       hasExternalContent: false,
       characterCount: maxLength ? countGraphemes(text) : 0,
@@ -241,8 +247,9 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   const submit = useCallback(() => {
     if (!canSubmitNow()) return false
     if (!editor || editor.isDestroyed) return false
-    const text = editor.getText()
-    callbacks.current.onSubmit?.(text)
+    const { text, structuredData } = getSenderSubmission(editor)
+    if (structuredData) callbacks.current.onSubmit?.(text, structuredData)
+    else callbacks.current.onSubmit?.(text)
     return true
   }, [canSubmitNow, editor])
   useIsomorphicLayoutEffect(() => {
@@ -256,6 +263,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
     editor.view.dom.setAttribute('enterkeyhint', enterkeyhint)
     editor.view.dom.setAttribute('data-mode', currentMode)
     editor.view.dom.setAttribute('aria-multiline', currentMode === 'multiple' ? 'true' : 'false')
+    editor.view.dispatch(editor.state.tr)
   }, [disabled, editor, enterkeyhint, currentMode])
 
   useEffect(() => {
@@ -304,9 +312,10 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   useImperativeHandle(ref, () => handle, [handle])
   useImperativeHandle(editorRef, () => editor, [editor])
 
+  const editorText = editor ? getTextWithTemplates(editor) : ''
   const hasContent = editor
     ? hasSenderContent({
-        hasEditorContent: hasSenderEditorContent(editor.getText(), false),
+        hasEditorContent: hasSenderEditorContent(editorText, !editorText.trim() && getMentions(editor).length > 0),
         hasRegisteredContent: false,
         hasExternalContent: false,
       })
@@ -314,7 +323,13 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
   return (
     <div
       {...attrs}
-      className={['tr-sender', currentMode === 'multiple' && 'is-multiple', disabled && 'is-disabled', className]
+      className={[
+        'tr-sender',
+        'tr-sender-native',
+        currentMode === 'multiple' && 'is-multiple',
+        disabled && 'is-disabled',
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
     >

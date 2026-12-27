@@ -3,6 +3,7 @@
  */
 
 import type { Ref } from 'vue'
+import type { MentionAttrs as SharedMentionAttrs } from '@opentiny/tiny-robot-core/sender/editor'
 import '@tiptap/core'
 
 // ===== 类型定义 =====
@@ -59,7 +60,7 @@ export type MentionStructuredItem =
  *
  * ProseMirror 节点的属性，id 必填（由插件保证）
  */
-export interface MentionAttrs {
+export interface MentionAttrs extends SharedMentionAttrs {
   /**
    * 唯一标识（必填）
    *
@@ -126,27 +127,4 @@ export interface MentionSuggestionState {
    * 过滤后的提及项列表
    */
   filteredItems: MentionItem[]
-}
-
-// ===== 模块扩展声明 =====
-
-/**
- * 扩展 Tiptap Commands 接口
- *
- * 使 TypeScript 能够识别自定义命令
- */
-declare module '@tiptap/core' {
-  interface Commands<ReturnType> {
-    mention: {
-      /**
-       * 插入 mention 节点
-       */
-      insertMention: (attrs: Partial<MentionAttrs>) => ReturnType
-
-      /**
-       * 删除 mention 节点
-       */
-      deleteMention: (id: string) => ReturnType
-    }
-  }
 }

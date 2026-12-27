@@ -1,0 +1,65 @@
+.tr-sender-native .mention {
+  color: var(--tr-sender-mention-color);
+  background: var(--tr-sender-mention-bg);
+  border-radius: var(--tr-sender-template-border-radius);
+  padding: var(--tr-sender-template-padding);
+}
+
+.tr-sender-native .template-block {
+  color: var(--tr-sender-template-color);
+  background: var(--tr-sender-template-bg);
+  border-radius: var(--tr-sender-template-border-radius);
+  padding: var(--tr-sender-template-padding);
+}
+
+.tr-sender-native .template-select__trigger {
+  color: var(--tr-sender-template-select-color);
+  background: var(--tr-sender-template-select-bg);
+  border: 0;
+  border-radius: var(--tr-sender-template-border-radius);
+  padding: var(--tr-sender-template-padding);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tr-sender-native .template-select__dropdown,
+.tr-sender-popup {
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: min(320px, 60vh);
+  overflow: auto;
+  padding: 4px;
+  border-radius: var(--tr-sender-template-border-radius);
+  background: var(--tr-sender-mention-list-bg);
+  box-shadow: var(--tr-sender-mention-list-shadow);
+  color: var(--tr-sender-mention-text-primary);
+}
+
+.tr-sender-native .template-select__dropdown button,
+.tr-sender-popup button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tr-sender-native .template-select__dropdown [aria-selected='true'],
+.tr-sender-native .template-select__dropdown button:hover,
+.tr-sender-popup [aria-selected='true'],
+.tr-sender-popup button:hover {
+  background: var(--tr-sender-mention-item-selected-bg);
+}
+
+.tr-sender-popup mark {
+  background: transparent;
+  color: var(--tr-sender-mention-color);
+}

@@ -5,6 +5,7 @@
     "entryFile": "src/public-api.ts"
   },
   "allowedNonPeerDependencies": [
+    "@floating-ui/dom",
     "@opentiny/tiny-robot-core",
     "@opentiny/tiny-robot-styles",
     "@opentiny/tiny-robot-svgs",

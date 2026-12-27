@@ -4,6 +4,10 @@
 
 import type { Ref } from 'vue'
 import type { TemplateItem, SelectOption } from '../../index.type'
+import type {
+  TemplateAttrs as SharedTemplateAttrs,
+  TemplateSelectAttrs as SharedTemplateSelectAttrs,
+} from '@opentiny/tiny-robot-core/sender/editor'
 import '@tiptap/core'
 
 // 重新导出 TemplateItem 和 SelectOption 以便外部使用
@@ -12,7 +16,7 @@ export type { TemplateItem, SelectOption }
 /**
  * TemplateSelect 节点属性
  */
-export interface TemplateSelectAttrs {
+export interface TemplateSelectAttrs extends SharedTemplateSelectAttrs {
   /**
    * 唯一标识
    */
@@ -37,7 +41,7 @@ export interface TemplateSelectAttrs {
 /**
  * Template 节点属性
  */
-export interface TemplateAttrs {
+export interface TemplateAttrs extends SharedTemplateAttrs {
   /**
    * 模板块 ID
    */
@@ -90,37 +94,4 @@ export interface TemplateOptions {
    * 下拉菜单挂载目标
    */
   appendTo?: string | HTMLElement
-}
-
-// ===== 模块扩展声明 =====
-
-/**
- * 扩展 Tiptap Commands 接口
- *
- * 使 TypeScript 能够识别自定义命令
- */
-declare module '@tiptap/core' {
-  interface Commands<ReturnType> {
-    template: {
-      /**
-       * 设置模板数据（批量）
-       */
-      setTemplateData: (items: TemplateItem[]) => ReturnType
-
-      /**
-       * 插入模板块
-       */
-      insertTemplate: (attrs: Partial<TemplateAttrs>) => ReturnType
-
-      /**
-       * 聚焦到第一个模板块
-       */
-      focusFirstTemplate: () => ReturnType
-
-      /**
-       * 插入选择器
-       */
-      insertTemplateSelect: (attrs: Partial<TemplateSelectAttrs>) => ReturnType
-    }
-  }
 }

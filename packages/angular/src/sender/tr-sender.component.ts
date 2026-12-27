@@ -1,4 +1,4 @@
-import { Editor } from '@tiptap/core'
+import { Editor, type AnyExtension } from '@tiptap/core'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,6 +14,8 @@ import {
   signal,
   viewChild,
   untracked,
+  ApplicationRef,
+  EnvironmentInjector,
 } from '@angular/core'
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms'
 import { canSubmitSender, countGraphemes, hasSenderEditorContent } from '@opentiny/tiny-robot-core/sender'
@@ -21,7 +23,16 @@ import {
   createSenderEditorExtensions,
   handleSenderPlainTextPaste,
   isImeKeyEvent,
+  BaseTemplateBlock,
+  BaseTemplateSelect,
+  getSenderSubmission,
+  getMentions,
+  getTextWithTemplates,
+  isSenderStructuredPopupActive,
+  type StructuredDataItem,
 } from '@opentiny/tiny-robot-core/sender/editor'
+import { createAngularNodeView } from './node-views'
+import { createAngularPopup } from './popup'
 
 export type SenderMode = 'single' | 'multiple'
 export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
@@ -31,7 +42,7 @@ export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
   selector: 'tr-sender',
   exportAs: 'trSender',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tr-sender' },
+  host: { class: 'tr-sender tr-sender-native' },
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => TrSenderComponent), multi: true }],
   template: `
     <div #editorHost class="tr-sender-editor-host" [attr.data-mode]="currentMode()"></div>
@@ -39,7 +50,7 @@ export type SenderSubmitType = 'enter' | 'ctrlEnter' | 'shiftEnter'
       @if (loading()) {
         <button type="button" aria-label="Cancel" [disabled]="submitDisabled()" (click)="cancel()">Cancel</button>
       } @else {
-        @if (content()) {
+        @if (hasEditorContent()) {
           <button type="button" aria-label="Clear" [disabled]="isDisabled()" (click)="clear()">Clear</button>
         }
         <button type="button" aria-label="Submit" [disabled]="!canSubmit()" (click)="submit()">Submit</button>
@@ -58,10 +69,12 @@ export class TrSenderComponent implements ControlValueAccessor {
   readonly loading = input(false)
   readonly maxLength = input<number>()
   readonly submitDisabled = input(false)
+  readonly extensions = input<AnyExtension[]>([])
 
   readonly modelValueChange = output<string>()
   readonly input = output<string>()
   readonly submitted = output<string>({ alias: 'submit' })
+  readonly structuredSubmit = output<{ text: string; structuredData?: StructuredDataItem[] }>()
   readonly canceled = output<void>({ alias: 'cancel' })
   readonly cleared = output<void>()
   readonly focused = output<FocusEvent>()
@@ -69,8 +82,11 @@ export class TrSenderComponent implements ControlValueAccessor {
 
   private readonly editorHost = viewChild.required<ElementRef<HTMLElement>>('editorHost')
   private readonly destroyRef = inject(DestroyRef)
+  private readonly environmentInjector = inject(EnvironmentInjector)
+  private readonly application = inject(ApplicationRef)
   private readonly editorState = signal<Editor | null>(null)
   private readonly textState = signal('')
+  private readonly documentVersion = signal(0)
   private readonly formDisabled = signal(false)
   private composing = false
   private pendingExternal: string | undefined
@@ -83,8 +99,20 @@ export class TrSenderComponent implements ControlValueAccessor {
   readonly editor = this.editorState.asReadonly()
   readonly content = this.textState.asReadonly()
   readonly currentMode = signal<SenderMode>('single')
+  readonly hasEditorContent = computed(() => {
+    this.documentVersion()
+    const editor = this.editorState()
+    if (!editor || editor.isDestroyed) return false
+    const text = getTextWithTemplates(editor)
+    return hasSenderEditorContent(text, !text.trim() && getMentions(editor).length > 0)
+  })
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled())
-  readonly canSubmit = computed(() => this.canSubmitText(this.content()))
+  readonly canSubmit = computed(() => {
+    if (this.isDisabled() || this.loading()) return false
+    this.documentVersion()
+    const editor = this.editorState()
+    return this.canSubmitText(editor && !editor.isDestroyed ? getTextWithTemplates(editor) : this.content())
+  })
 
   constructor() {
     afterNextRender(() => this.mountEditor())
@@ -95,11 +123,12 @@ export class TrSenderComponent implements ControlValueAccessor {
       const mode = this.currentMode()
       const enterkeyhint = this.enterkeyhint()
       if (!editor) return
-      untracked(() => editor.setEditable(!disabled))
+      untracked(() => editor.setEditable(!disabled, false))
       editor.view.dom.setAttribute('aria-disabled', String(disabled))
       editor.view.dom.setAttribute('data-mode', mode)
       editor.view.dom.setAttribute('aria-multiline', String(mode === 'multiple'))
       editor.view.dom.setAttribute('enterkeyhint', enterkeyhint)
+      untracked(() => editor.view.dispatch(editor.state.tr))
     })
     effect(() => {
       const editor = this.editorState()
@@ -116,8 +145,11 @@ export class TrSenderComponent implements ControlValueAccessor {
 
   submit(): boolean {
     const editor = this.editorState()
-    if (!editor || editor.isDestroyed || !this.canSubmitText(editor.getText())) return false
-    this.submitted.emit(editor.getText())
+    if (this.isDisabled() || this.loading()) return false
+    if (!editor || editor.isDestroyed || !this.canSubmitText(getTextWithTemplates(editor))) return false
+    const submission = getSenderSubmission(editor)
+    this.submitted.emit(submission.text)
+    this.structuredSubmit.emit(submission)
     return true
   }
 
@@ -161,13 +193,17 @@ export class TrSenderComponent implements ControlValueAccessor {
   }
   setDisabledState(disabled: boolean): void {
     this.formDisabled.set(disabled)
-    this.editorState()?.setEditable(!disabled && !this.disabled())
+    this.editorState()?.setEditable(!disabled && !this.disabled(), false)
   }
 
   private canSubmitText(text: string): boolean {
+    if (this.isDisabled() || this.loading()) return false
     const maxLength = this.maxLength()
     return canSubmitSender({
-      hasEditorContent: hasSenderEditorContent(text, false),
+      hasEditorContent: hasSenderEditorContent(
+        text,
+        !text.trim() && !!this.editorState() && getMentions(this.editorState()!).length > 0,
+      ),
       hasRegisteredContent: false,
       hasExternalContent: false,
       characterCount: maxLength ? countGraphemes(text) : 0,
@@ -178,13 +214,66 @@ export class TrSenderComponent implements ControlValueAccessor {
     })
   }
 
+  private structuredExtensions(): AnyExtension[] {
+    const injector = this.environmentInjector
+    const application = this.application
+    return this.extensions().map((extension) => {
+      if (extension.name === 'mention') {
+        return extension.extend({
+          addNodeView() {
+            return createAngularNodeView('mention', injector, application)
+          },
+          addProseMirrorPlugins() {
+            this.options.view = (view: import('@tiptap/pm/view').EditorView) =>
+              createAngularPopup(view, 'mention', () => this.editor, injector, application)
+            return this.parent?.() ?? []
+          },
+        })
+      }
+      if (extension.name === 'suggestion') {
+        return extension.extend({
+          addProseMirrorPlugins() {
+            this.options.view = (view: import('@tiptap/pm/view').EditorView) =>
+              createAngularPopup(
+                view,
+                'suggestion',
+                () => this.editor,
+                injector,
+                application,
+                this.options.onSelect,
+                this.options.popupWidth,
+              )
+            return this.parent?.() ?? []
+          },
+        })
+      }
+      if (extension.name === 'template') {
+        const block = BaseTemplateBlock.extend({
+          addNodeView() {
+            return createAngularNodeView('block', injector, application)
+          },
+        })
+        const select = BaseTemplateSelect.extend({
+          addNodeView() {
+            return createAngularNodeView('select', injector, application)
+          },
+        })
+        return extension.configure({ blockExtension: block, selectExtension: select })
+      }
+      return extension
+    })
+  }
+
   private mountEditor(): void {
     if (this.editorState() || this.destroyRef.destroyed) return
     const editor = new Editor({
       element: this.editorHost().nativeElement,
       content: this.pendingFormValue ?? this.modelValue() ?? this.defaultValue(),
       editable: !this.disabled() && !this.formDisabled(),
-      extensions: createSenderEditorExtensions({ placeholder: () => this.placeholder() }),
+      extensions: createSenderEditorExtensions({
+        placeholder: () => this.placeholder(),
+        extensions: this.structuredExtensions(),
+      }),
       editorProps: {
         attributes: {
           class: 'tr-sender-editor',
@@ -218,6 +307,7 @@ export class TrSenderComponent implements ControlValueAccessor {
         handlePaste: (view, event) => handleSenderPlainTextPaste(view, event, this.currentMode()),
         handleKeyDown: (view, event) => {
           if (this.isDisabled() || this.composing || isImeKeyEvent(event, view) || event.key !== 'Enter') return false
+          if (isSenderStructuredPopupActive(editor)) return false
           const modifier = event.ctrlKey || event.metaKey
           const submitType = this.submitType()
           const shouldSubmit =
@@ -277,6 +367,7 @@ export class TrSenderComponent implements ControlValueAccessor {
 
   private refreshContent(editor: Editor): void {
     if (editor.isDestroyed || this.destroyRef.destroyed) return
+    this.documentVersion.update((version) => version + 1)
     const text = editor.getText()
     const previousText = this.textState()
     this.textState.set(text)

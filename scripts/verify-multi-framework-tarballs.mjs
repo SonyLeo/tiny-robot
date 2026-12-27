@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import { runStylesCheck } from '../packages/styles/scripts/check-styles.mjs'
 import { packageManagerCommand } from './package-manager-command.js'
 
@@ -80,13 +81,14 @@ function verifyDualFormatExports(pkgName, pkgJson, unpackedDir, { forbidVue = fa
 }
 
 try {
-  console.log(`[verify-tarballs] Packing 5 packages into ${tmpDir}...`)
+  console.log(`[verify-tarballs] Packing 6 packages into ${tmpDir}...`)
   const tarballs = {
     core: pack(path.join(rootDir, 'packages/core')),
     styles: pack(path.join(rootDir, 'packages/styles')),
     svgs: pack(path.join(rootDir, 'packages/svgs')),
     react: pack(path.join(rootDir, 'packages/react')),
     angular: pack(path.join(rootDir, 'packages/angular/dist')),
+    vue: pack(path.join(rootDir, 'packages/components')),
   }
 
   const unpacked = Object.fromEntries(
@@ -212,7 +214,7 @@ try {
   assert(!/from\s+['"]vue['"]/.test(ngBundle), 'angular bundle must not import vue')
   assert(!/from\s+['"]react['"]/.test(ngBundle), 'angular bundle must not import react')
 
-  // 6. Isolated consumer build verification WITHOUT vue in node_modules
+  // 6. Isolated consumers using extracted package declarations
   function copyPackage(nmRoot, pkgName, sourceDir) {
     const dest = path.join(nmRoot, pkgName)
     fs.mkdirSync(path.dirname(dest), { recursive: true })
@@ -230,6 +232,79 @@ try {
       linkPackage(nmRoot, name, path.join(rootDir, 'packages/core/node_modules', name))
     }
   }
+
+  // Vue public types must bring in shared Sender command declarations by themselves.
+  const vueAppDir = path.join(tmpDir, 'consumer-vue')
+  const vueNm = path.join(vueAppDir, 'node_modules')
+  fs.mkdirSync(vueNm, { recursive: true })
+  copyPackage(vueNm, '@opentiny/tiny-robot', unpacked.vue)
+  copyPackage(vueNm, '@opentiny/tiny-robot-core', unpacked.core)
+  copyPackage(vueNm, '@opentiny/tiny-robot-styles', unpacked.styles)
+  copyPackage(vueNm, '@opentiny/tiny-robot-svgs', unpacked.svgs)
+  linkEditorDependencies(vueNm)
+  for (const name of ['vue', '@tiptap/vue-3', '@vueuse/core']) {
+    linkPackage(vueNm, name, path.join(rootDir, 'packages/components/node_modules', name))
+  }
+  const vueRequire = createRequire(
+    fs.realpathSync(path.join(rootDir, 'packages/components/node_modules/vue/package.json')),
+  )
+  linkPackage(vueNm, '@vue/reactivity', path.dirname(vueRequire.resolve('@vue/reactivity/package.json')))
+  linkPackage(vueNm, '@floating-ui/dom', path.join(rootDir, 'packages/core/node_modules/@floating-ui/dom'))
+  linkPackage(vueNm, 'unicode-segmenter', path.join(rootDir, 'packages/core/node_modules/unicode-segmenter'))
+  assert(
+    !fs.lstatSync(path.join(vueNm, '@opentiny/tiny-robot')).isSymbolicLink(),
+    'Vue consumer must use the extracted tarball',
+  )
+  fs.writeFileSync(
+    path.join(vueAppDir, 'tsconfig.json'),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+          types: [],
+          // The published root also includes unrelated Vue component declarations.
+          // Keep this probe focused on Sender's public consumer types.
+          strict: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        files: ['main.ts'],
+      },
+      null,
+      2,
+    ),
+  )
+  fs.writeFileSync(
+    path.join(vueAppDir, 'main.ts'),
+    `import { unref } from 'vue'
+import { TrSender, useSenderContext, type SenderContext, type TemplateItem } from '@opentiny/tiny-robot'
+
+const items: TemplateItem[] = [
+  { type: 'text', content: 'Use ' },
+  { type: 'block', content: 'notes' },
+  { type: 'select', content: '', options: [{ label: 'Fast', value: 'fast' }], value: 'fast' },
+]
+declare const sender: InstanceType<typeof TrSender>
+declare const context: SenderContext
+const editors = [unref(sender.editor), context.editor.value, useSenderContext().editor.value]
+for (const editor of editors) {
+  if (!editor) continue
+  const inserted: boolean = editor.commands.insertMention({ label: 'Ada', value: 'engineer' })
+  const templated: boolean = editor.commands.setTemplateData(items)
+  const focused: boolean = editor.commands.focusFirstTemplate()
+  void [inserted, templated, focused]
+  // @ts-expect-error Mention labels remain strings in the published commands.
+  editor.commands.insertMention({ label: 123 })
+  // @ts-expect-error Template commands reject unsupported item kinds.
+  editor.commands.setTemplateData([{ type: 'unknown', content: '' }])
+}
+`,
+  )
+  run(process.execPath, [tsc, '-p', 'tsconfig.json'], vueAppDir)
+  console.log('[verify-tarballs] Isolated Vue tarball Sender commands type-check PASSED!')
 
   // 6a. Isolated React consumer (NO vue anywhere in its node_modules!)
   const reactAppDir = path.join(tmpDir, 'consumer-react-no-vue')
@@ -333,7 +408,7 @@ import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
 import { IconButton } from '@opentiny/tiny-robot-react/icon-button'
 import { ThemeProvider } from '@opentiny/tiny-robot-react/theme-provider'
-import { Sender } from '@opentiny/tiny-robot-react/sender'
+import { Sender, mention, suggestion, template } from '@opentiny/tiny-robot-react/sender'
 import { IconDeepseek } from '@opentiny/tiny-robot-svgs/react'
 
 const models: readonly ReactModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
@@ -346,7 +421,7 @@ export function App() {
   return (
     <ThemeProvider defaultColorMode="dark">
       <IconButton type="button" aria-label="Deepseek" icon={<IconDeepseek />} />
-      <Sender modelValue="draft" onSubmit={(text) => text.toUpperCase()} />
+      <Sender modelValue="draft" extensions={[mention([{ label: 'Ada', value: 'engineer' }]), suggestion([{ content: 'Java' }]), template([])]} onSubmit={(text, data) => { text.toUpperCase(); void data }} />
       <TrModelSelector models={models} defaultValue="alpha" />
       <ModelSelector models={models} defaultValue="alpha" />
     </ThemeProvider>
@@ -409,9 +484,9 @@ import {
   type SenderWordCounterInput,
 } from '@opentiny/tiny-robot-core/sender'
 import { Anchor, TrModelSelector, useIsomorphicLayoutEffect } from '@opentiny/tiny-robot-react'
-import { createSenderEditorExtensions } from '@opentiny/tiny-robot-core/sender/editor'
+import { createSenderEditorExtensions, BaseMention, BaseSuggestion, BaseTemplate, getSenderSubmission } from '@opentiny/tiny-robot-core/sender/editor'
 import { Sender } from '@opentiny/tiny-robot-react/sender'
-void [Sender, createSenderEditorExtensions()]
+void [Sender, createSenderEditorExtensions(), BaseMention, BaseSuggestion, BaseTemplate, getSenderSubmission]
 import { ModelSelector } from '@opentiny/tiny-robot-react/model-selector'
 import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
@@ -639,6 +714,9 @@ import {
   TrModelSelectorTriggerDirective,
   TrIconButtonDirective,
   TrSenderComponent,
+  mention,
+  suggestion,
+  template,
   TrThemeProviderComponent,
   useTheme,
   TrSvgIconDirective,
@@ -678,7 +756,7 @@ class ThemeToggle {
   ],
   template: \`
     <tr-theme-provider defaultColorMode="dark">
-      <tr-sender modelValue="draft" (submit)="$event.toUpperCase()" />
+      <tr-sender modelValue="draft" [extensions]="senderExtensions" (submit)="$event.toUpperCase()" (structuredSubmit)="$event.text.toUpperCase()" />
       <button trIconButton [svgSize]="20" aria-label="Deepseek"><svg [trSvgIcon]="icon"></svg></button>
       <theme-toggle />
     </tr-theme-provider>
@@ -712,6 +790,7 @@ export class SmokeComponent {
   readonly icon = IconDeepseek
   readonly trusted = isRawSvgIconDescriptor(IconDeepseek)
   readonly models: readonly AngularModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
+  readonly senderExtensions = [mention([{ label: 'Ada', value: 'engineer' }]), suggestion([{ content: 'Java' }]), template([])]
   accept(files: File[]) { return files.map((file) => file.name) }
   label(isDragging: boolean) { return isDragging ? 'Drop files' : '' }
 }

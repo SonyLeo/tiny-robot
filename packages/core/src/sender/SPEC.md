@@ -43,7 +43,7 @@ Vue header、prefix 为静态插槽，input-prefix 仅用于多行。content 提
 
 编辑器、附件注册和浮层按实例隔离。卸载清理编辑器、待同步状态和打开的浮层。重挂读入最新宿主值。结构化提交按文档顺序返回节点，mention 返回标签与关联值，模板 select 返回选中 value。提交节点不附带内部 ID。
 
-Vue 从编辑器读取模板正文和 Mention 状态，再调用 Core 纯规则。Context 保持响应式，程序化提交和键盘提交在调用时重新读取文档并校验资格。Vue 负责结构化序列化和外部载荷组装。
+各端从编辑器读取模板正文和 Mention 状态，再调用 Core 纯规则。Context 保持响应式，程序化提交和键盘提交在调用时重新读取文档并校验资格。共享编辑器层负责结构化序列化，Vue 负责外部载荷组装。
 
 提交资格检查在禁用或加载时跳过编辑器读取，有非空白正文时跳过 Mention 遍历，仅在启用长度限制时统计字数。
 
@@ -68,13 +68,13 @@ Core `sender` 单测验证内容、长度、提交资格及原生和回退分段
 
 ## 8. Shared Editor Layer
 
-首轮覆盖文本编辑、纯文本粘贴、组合输入、字符串同步、字数限制、提交、清空、加载与取消。React 和 Angular 提供原生按钮。结构化节点、附件、语音、插槽和完整视觉布局沿用 Vue 基线，留到后续阶段迁移。
+共享编辑器覆盖文本编辑、纯文本粘贴、组合输入、字符串同步、字数限制、提交、清空、加载与取消，以及下节中的结构化编辑。React 和 Angular 提供原生按钮。附件、语音、插槽和完整视觉布局沿用 Vue 基线，留到后续阶段迁移。
 
-| 端      | 入口              | 宿主写入                       | 编辑回执                           | 提交回执                |
-| ------- | ----------------- | ------------------------------ | ---------------------------------- | ----------------------- |
-| Vue     | TrSender          | modelValue                     | update:modelValue                  | submit 的首个参数为正文 |
-| React   | Sender / TrSender | modelValue                     | onUpdate                           | onSubmit(text)          |
-| Angular | TrSenderComponent | modelValue 或 Forms writeValue | modelValueChange 或 Forms onChange | submit 输出正文         |
+| 端      | 入口              | 宿主写入                       | 编辑回执                           | 提交回执                                   |
+| ------- | ----------------- | ------------------------------ | ---------------------------------- | ------------------------------------------ |
+| Vue     | TrSender          | modelValue                     | update:modelValue                  | submit 的首个参数为正文                    |
+| React   | Sender / TrSender | modelValue                     | onUpdate                           | onSubmit(text, structuredData?)            |
+| Angular | TrSenderComponent | modelValue 或 Forms writeValue | modelValueChange 或 Forms onChange | submit 输出正文，structuredSubmit 输出对象 |
 
 每个实例独立创建编辑器。defaultValue 仅在初始化且宿主未传值时生效。外部值与当前文本相等时保留选区。组合输入中收到多个外部值，结束后应用最新值。用户编辑回初始值或空串时仍要发出更新。程序化提交与键盘提交读取当前文档，提交后保留正文。
 
@@ -83,3 +83,23 @@ Core `sender` 单测验证内容、长度、提交资格及原生和回退分段
 - 框架适配器负责 Editor 实例创建、挂载、销毁、NodeView、浮层和生命周期事件。框架扩展通过 `createSenderEditorExtensions({ extensions })` 注入。
 - 公开值继续使用字符串 `modelValue`。外部同步使用 `emitUpdate: false`，组合输入期间由适配器暂存外部值并在组合结束后应用。
 - Angular 的 Forms 桥接不能替代 Sender adapter 的同步逻辑。adapter 必须处理 appended transaction、disabled、Editor 重挂载和每实例清理。
+
+## 9. Structured Editing
+
+- Mention 是包含 id、label 和 value 的行内原子节点。输入触发字符后按 label 或 value 不区分大小写过滤候选项。方向键切换，Enter 或 Tab 选择，Escape 关闭。选择替换触发范围并追加空格，退格可将相邻 Mention 恢复为触发字符。
+- Suggestion 是基于当前文本的补全插件。候选过滤、激活键、补全文本和选择回调由配置决定。方向键切换，Escape 关闭，配置的激活键选择，Tab 可应用补全文本。选择或关闭后，相同查询不会立即重新打开。
+- Template 包含可编辑的 block 和带选项的 select。模板数据按传入顺序插入，block 提交实际编辑内容，select 提交选中 option 的 value。节点边界、删除、粘贴和组合输入遵循现有 Vue 行为。
+- 三端共享 Schema、命令、插件状态和序列化，插件 key 使用共享实例。各端负责原生 NodeView、候选浮层、定位、响应式数据更新和销毁。浮层打开时键盘操作优先于 Sender 提交。每个编辑器的状态和浮层独立。
+- 结构化数据按文档中 paragraph 的直接子节点顺序生成，相邻文本合并，移除模板零宽字符，忽略内部节点 ID。Mention 输出 type、标签 content 和关联 value，block 输出实际正文，select 输出选中 value。仅启用 Mention 时正文沿用 Vue 的首尾 trim 行为，组合模板与 Mention 时按节点顺序拼接正文。
+- Mention 本身可使空正文具备提交资格，Mention 标签不计入长度限制。程序化提交和键盘提交使用同一文档快照生成正文与结构化数据。
+- Vue 保持既有扩展配置、响应式 items 和 submit 参数。React 的 onSubmit 第二参数提供结构化数据。Angular 保持 submit 字符串输出，同时通过 structuredSubmit 输出包含 text 和 structuredData 的对象。未启用结构化扩展时保留普通文本提交行为。
+- 回归验证覆盖节点命令、序列化顺序、选项值、Mention 单独提交、字数限制、候选更新、键盘优先级、组合输入、实例隔离及浮层卸载。三端浏览器场景使用相同操作和回执验证混合文档。
+- 普通数组形式的 template(items) 沿用 Vue 既有行为，宿主通过 editor.commands.setTemplateData(items) 应用模板。Vue Ref 模式保留自动同步。React 和 Angular 的 extensions 在编辑器初始化时注册。
+- 原生结构化视图的基本样式由共享 styles 包提供，并使用 tr-sender-native 和 tr-sender-popup 限定作用域。完整 Sender 布局仍按后续阶段迁移。
+
+| ID    | 浏览器验收                                                               | 证据                  |
+| ----- | ------------------------------------------------------------------------ | --------------------- |
+| SE-08 | 编辑 TemplateBlock、键盘选择 select 和 Mention，提交保持文档顺序与选项值 | sender-structured.e2e |
+| SE-09 | 卸载有打开 Mention 浮层的实例，另一实例仍可提交                          | sender-structured.e2e |
+| SE-10 | Suggestion 选择优先于提交，后续 Enter 提交补全文本                       | sender-structured.e2e |
+| SE-11 | 窄屏亮色和暗色视口内显示 Mention 浮层，Escape 关闭且不提交               | sender-structured.e2e |
