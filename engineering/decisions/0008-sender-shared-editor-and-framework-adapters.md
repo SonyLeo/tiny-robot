@@ -5,7 +5,7 @@ date: 2026-12-27
 scope: core, components, react, angular, test
 supersedes: []
 superseded_by: ''
-related: ['#599', '#630']
+related: ['#599']
 ---
 
 # DEC-0008: Sender 使用共享 Tiptap Editor 层和框架自有生命周期适配器
@@ -60,4 +60,4 @@ Angular 的同步需要从 appended transaction 的最终文档回发，并在 Z
 - Vue adapter 位于 packages/components/src/sender/composables/useEditor.ts
 - Core 测试位于 packages/core/tests/sender-editor.test.ts
 - 三端测试位于 packages/test/multi-framework/sender-editor.e2e.spec.ts
-- 基线参考 PR #599，纯规则抽取参考 PR #630
+- 基线参考 PR #599

@@ -73,7 +73,7 @@ describe('Sender suggestion text utilities', () => {
 })
 
 describe('Sender structured serialization compatibility', () => {
-  it('merges paragraph text and preserves the existing mention-only whitespace and fallback behavior', () => {
+  it('merges paragraph text and preserves paragraph separators and the empty mention-only submission', () => {
     const editor = new Editor({ extensions: createSenderEditorExtensions({ extensions: [BaseMention] }) })
     try {
       editor.commands.setContent({
@@ -83,8 +83,8 @@ describe('Sender structured serialization compatibility', () => {
           { type: 'paragraph', content: [{ type: 'text', text: 'second  ' }] },
         ],
       })
-      expect(getMentionStructuredData(editor)).toEqual([{ type: 'text', content: '  firstsecond  ' }])
-      expect(getTextWithMentions(editor)).toBe('firstsecond')
+      expect(getMentionStructuredData(editor)).toEqual([{ type: 'text', content: '  first\nsecond  ' }])
+      expect(getTextWithMentions(editor)).toBe('first\nsecond')
       editor.commands.clearContent()
       expect(getSenderSubmission(editor)).toEqual({ text: '', structuredData: undefined })
     } finally {

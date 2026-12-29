@@ -173,7 +173,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
       pendingExternal.current = true
       return
     }
-    if (value !== editor.getText()) {
+    if (value !== editor.getText({ blockSeparator: String.fromCharCode(10) })) {
       editor.commands.setContent(value ?? '', { emitUpdate: false })
       setContentVersion((version) => version + 1)
     }
@@ -185,6 +185,8 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
       content: modelValue ?? defaultValue ?? '',
       extensions: baseExtensions,
       editable: !disabled,
+      coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: String.fromCharCode(10) } },
+      enableContentCheck: false,
       editorProps: {
         attributes: {
           class: 'tr-sender-editor',
@@ -243,7 +245,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
         },
       },
       onUpdate: ({ editor: instance }) => {
-        const value = instance.getText()
+        const value = instance.getText({ blockSeparator: String.fromCharCode(10) })
         setContentVersion((version) => version + 1)
         callbacks.current.onUpdate?.(value)
         callbacks.current.onChange?.(value)
@@ -332,7 +334,7 @@ export const Sender = forwardRef<SenderHandle, SenderProps>(function Sender(
       focus: () => editor?.commands.focus(),
       blur: () => editor?.commands.blur(),
       setContent: (content) => editor?.commands.setContent(content),
-      getContent: () => editor?.getText() ?? '',
+      getContent: () => editor?.getText({ blockSeparator: String.fromCharCode(10) }) ?? '',
     }),
     [cancel, clear, editor, submit],
   )

@@ -1,5 +1,7 @@
-import type { Editor } from '@tiptap/core'
+import type { Editor, EditorEvents } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { Transaction } from '@tiptap/pm/state'
+import { TEMPLATE_ZERO_WIDTH_REPAIR } from './structured/constants'
 
 export function createSpeechEditorSession() {
   let confirmedTranscript = ''
@@ -47,12 +49,36 @@ export function createSpeechEditorSession() {
           return true
         })
       }
-      chain
-        .command(({ tr }) => {
-          sessionDoc = tr.doc
-          return true
-        })
-        .run()
+      let voiceTransaction: Transaction
+      chain.command(({ tr }) => {
+        // 更新监听器可能同步写入另一份草稿，必须在派发事务前记录本次写入。
+        voiceTransaction = tr
+        sessionDoc = tr.doc
+        return true
+      })
+      const followAppendedTransactions = ({ transaction, appendedTransactions }: EditorEvents['transaction']) => {
+        if (transaction !== voiceTransaction) return
+        // 模板修正属于同一次写入，也可能移动已插入文本的位置。
+        for (const appended of appendedTransactions) {
+          if (!appended.docChanged) continue
+          if (!appended.getMeta(TEMPLATE_ZERO_WIDTH_REPAIR)) {
+            sessionDoc = undefined
+            break
+          }
+          sessionDoc = appended.doc
+          if (insertionRange) {
+            const from = appended.mapping.map(insertionRange.from, 1)
+            const to = appended.mapping.map(insertionRange.to, -1)
+            insertionRange = { from, to: Math.max(from, to) }
+          }
+        }
+      }
+      editor.on('transaction', followAppendedTransactions)
+      try {
+        chain.run()
+      } finally {
+        editor.off('transaction', followAppendedTransactions)
+      }
       if (editor.state.doc === docBefore) {
         sessionDoc = docBefore
         insertionRange = rangeBefore

@@ -108,6 +108,7 @@ try {
   const coreRootExport = corePkg.exports['.']
   assert(coreRootExport, 'core root export missing')
   assert(corePkg.exports['./sender/editor'], 'core sender editor export missing')
+  assert(corePkg.exports['./attachments'], 'core attachments export missing')
   for (const { default: rel } of [coreRootExport.import, coreRootExport.require]) {
     const bundleText = fs.readFileSync(path.join(unpacked.core, rel), 'utf8')
     assert(!/['"]@floating-ui\/dom(?:\/[^'"]+)?['"]/.test(bundleText), `core: ${rel} must not import @floating-ui/dom`)
@@ -121,6 +122,7 @@ try {
   assert(fs.existsSync(path.join(unpacked.styles, 'dist/index.css')), 'styles dist/index.css missing')
   assert(fs.existsSync(path.join(unpacked.styles, 'dist/tokens.css')), 'styles dist/tokens.css missing')
   assert(stylesPkg.exports?.['./drag-overlay.css'] === './dist/drag-overlay.css', 'DragOverlay CSS export missing')
+  assert(stylesPkg.exports['./attachments.css'] === './dist/attachments.css', 'attachments CSS export missing')
   for (const [subpath, target] of Object.entries(stylesPkg.exports ?? {})) {
     if (typeof target === 'string' && !target.includes('*')) {
       assert(fs.existsSync(path.join(unpacked.styles, target)), `styles export "${subpath}" missing (${target})`)
@@ -191,6 +193,7 @@ try {
   const reactSpecifiers = verifyDualFormatExports('@opentiny/tiny-robot-react', reactPkg, unpacked.react, {
     forbidVue: true,
   })
+  assert(reactPkg.exports['./attachments'], 'React attachments export missing')
 
   // 5. Angular APF checks
   const ngPkg = readPkg('angular')
@@ -322,6 +325,17 @@ for (const editor of editors) {
     import { getSenderSubmitButtonState } from '@opentiny/tiny-robot-core/sender'
     void [createModelSelectorStore, createAnchorStore, countGraphemes('a👋🏽')]
     getSenderSubmitButtonState({ submitDisabled: false, canSubmit: false, loading: true })
+    import { normalizeAttachments } from '@opentiny/tiny-robot-core'
+    import type { Attachment } from '@opentiny/tiny-robot-core/attachments'
+    import { createBubbleMessageKeyResolver, getBubbleMessageGroups, reconcileBubbleMessageGroups } from '@opentiny/tiny-robot-core/bubble'
+    const attachments: Attachment[] = [{ url: '/report.pdf' }]
+    const groups = getBubbleMessageGroups([{ role: 'user', text: 'hello' }])
+    const text: string = reconcileBubbleMessageGroups(groups).groups[0].group.messages[0].text
+    const resolveKey = createBubbleMessageKeyResolver(groups[0].messages)
+    resolveKey(groups[0].messages[0])
+    const anonymous = getBubbleMessageGroups([{ content: 'hello' }])
+    const content: string = reconcileBubbleMessageGroups(anonymous).groups[0].group.messages[0].content
+    void [createModelSelectorStore, createAnchorStore, normalizeAttachments(attachments)]
   `,
   )
   fs.writeFileSync(
@@ -344,11 +358,18 @@ for (const editor of editors) {
   // Load the root entry in Node before making the DOM dependencies available.
   const assertNoDom =
     "if (typeof globalThis.window !== 'undefined' || typeof globalThis.document !== 'undefined') throw new Error('Expected no-DOM Node environment');"
+  const assertBubble = `
+    const groups = core.getBubbleMessageGroups([{ id: 'a' }, { id: 'b' }])
+    const { groups: keyed } = bubble.reconcileBubbleMessageGroups(groups)
+    if (keyed.length !== 1 || bubble.resolveBubbleMessageIndex(keyed[0].group, 1) !== 1)
+      throw new Error('Bubble message grouping mismatch')
+  `
   run(
     process.execPath,
     [
       '-e',
-      `${assertNoDom} const core = require('@opentiny/tiny-robot-core'); if (typeof core.createModelSelectorStore !== 'function') throw new Error('Root CJS missing createModelSelectorStore'); const snap = core.createModelSelectorStore({ models: [{ id: 'a', label: 'A' }], defaultValue: 'a' }).getSnapshot(); if (snap.selectedValue !== 'a') throw new Error('Root CJS store snapshot mismatch');`,
+      `${assertNoDom} const core = require('@opentiny/tiny-robot-core'); if (typeof core.createModelSelectorStore !== 'function') throw new Error('Root CJS missing createModelSelectorStore'); const snap = core.createModelSelectorStore({ models: [{ id: 'a', label: 'A' }], defaultValue: 'a' }).getSnapshot(); if (snap.selectedValue !== 'a') throw new Error('Root CJS store snapshot mismatch');
+       const bubble = require('@opentiny/tiny-robot-core/bubble'); ${assertBubble}`,
     ],
     reactAppDir,
   )
@@ -357,7 +378,8 @@ for (const editor of editors) {
     [
       '--input-type=module',
       '-e',
-      `${assertNoDom} const core = await import('@opentiny/tiny-robot-core'); if (typeof core.createModelSelectorStore !== 'function') throw new Error('Root ESM missing createModelSelectorStore'); const snap = core.createModelSelectorStore({ models: [{ id: 'a', label: 'A' }], defaultValue: 'a' }).getSnapshot(); if (snap.selectedValue !== 'a') throw new Error('Root ESM store snapshot mismatch');`,
+      `${assertNoDom} const core = await import('@opentiny/tiny-robot-core'); if (typeof core.createModelSelectorStore !== 'function') throw new Error('Root ESM missing createModelSelectorStore'); const snap = core.createModelSelectorStore({ models: [{ id: 'a', label: 'A' }], defaultValue: 'a' }).getSnapshot(); if (snap.selectedValue !== 'a') throw new Error('Root ESM store snapshot mismatch');
+       const bubble = await import('@opentiny/tiny-robot-core/bubble'); ${assertBubble}`,
     ],
     reactAppDir,
   )
@@ -399,16 +421,18 @@ import { resolveOverlayTarget } from '@opentiny/tiny-robot-core/dom'
 import { createModelSelectorStore } from '@opentiny/tiny-robot-core/model-selector'
 import {
   Anchor,
+  Attachments,
   TrModelSelector,
   useIsomorphicLayoutEffect,
   type ReactModelSelectorOption,
 } from '@opentiny/tiny-robot-react'
 import { ModelSelector } from '@opentiny/tiny-robot-react/model-selector'
 import { createAnchorStore } from '@opentiny/tiny-robot-core/anchor'
+import type { Attachment } from '@opentiny/tiny-robot-core/attachments'
 import { Anchor as AnchorSubpath } from '@opentiny/tiny-robot-react/anchor'
 import { IconButton } from '@opentiny/tiny-robot-react/icon-button'
 import { ThemeProvider } from '@opentiny/tiny-robot-react/theme-provider'
-import { Sender, Attachments, UploadButton, VoiceButton, mention, suggestion, template, type Attachment, type SpeechHandler } from '@opentiny/tiny-robot-react/sender'
+import { Sender, UploadButton, VoiceButton, mention, suggestion, template, type SpeechHandler } from '@opentiny/tiny-robot-react/sender'
 import { IconDeepseek } from '@opentiny/tiny-robot-svgs/react'
 
 const models: readonly ReactModelSelectorOption[] = [{ id: 'alpha', label: 'Alpha', icon: IconDeepseek }]
@@ -420,6 +444,7 @@ export function App() {
     void resolveOverlayTarget(null)
     void createModelSelectorStore({ models })
   }, [])
+  const items: Attachment[] = [{ url: '/report.pdf' }]
   return (
     <ThemeProvider defaultColorMode="dark">
       <IconButton type="button" aria-label="Deepseek" icon={<IconDeepseek />} />
@@ -427,6 +452,7 @@ export function App() {
       <Sender onSubmit={(text, data, extra) => { void [text, data, extra?.externalPayloads] }} actionsInline={<><UploadButton onSelect={(selected) => selected.map(file => file.name)} /><VoiceButton speechConfig={{ customHandler: speech }} /></>}><Attachments items={files} onItemsChange={(items) => items.map(file => file.id)} /></Sender>
       <TrModelSelector models={models} defaultValue="alpha" />
       <ModelSelector models={models} defaultValue="alpha" />
+      <Attachments items={items} />
     </ThemeProvider>
   )
 }
@@ -467,6 +493,8 @@ import {
   createModelSelectorStore as createRootModelSelectorStore,
   type SenderSubmissionInput,
 } from '@opentiny/tiny-robot-core'
+import { getBubbleMessageGroups } from '@opentiny/tiny-robot-core'
+import { createBubbleMessageKeyResolver } from '@opentiny/tiny-robot-core/bubble'
 import { createFloatingController, resolveOverlayTarget } from '@opentiny/tiny-robot-core/dom'
 import { createModelSelectorStore } from '@opentiny/tiny-robot-core/model-selector'
 import {
@@ -542,6 +570,8 @@ export const senderCheck: [boolean, boolean, boolean, boolean] = [
 export const check = [
   ${allDualSpecifiers.map((_, idx) => `m${idx}`).join(', ')},
   createRootModelSelectorStore,
+  getBubbleMessageGroups,
+  createBubbleMessageKeyResolver,
   resolveOverlayTarget,
   createFloatingController,
   createModelSelectorStore,
@@ -601,6 +631,7 @@ export const check = [
         "const svgsRaw = req('@opentiny/tiny-robot-svgs/raw');",
         "if (typeof coreDom.resolveOverlayTarget !== 'function') throw new Error('CJS resolveOverlayTarget missing');",
         "if (typeof reactPkg.useIsomorphicLayoutEffect !== 'function') throw new Error('CJS useIsomorphicLayoutEffect missing');",
+        "if (typeof reactPkg.Attachments !== 'function' || typeof req('@opentiny/tiny-robot-react/attachments').Attachments !== 'function') throw new Error('CJS Attachments missing');",
         "if (svgsRaw.IconDeepseek[Symbol.for('@opentiny/tiny-robot-svgs/raw-icon')] !== true) throw new Error('CJS raw SVG brand missing');",
       ].join(' '),
     ],
@@ -645,8 +676,12 @@ export const check = [
         "const anchor = renderToString(React.createElement(Anchor, { items: [{ id: 'intro', label: 'Introduction' }], activeId: 'intro' }));",
         "if (!anchor.includes('Content navigation') || !anchor.includes('aria-current')) throw new Error('Anchor SSR markup missing');",
         "const msHtml = renderToString(React.createElement(reactMs.TrModelSelector, { models: [{ id: 'alpha', label: 'Alpha SSR', icon: svgsReact.IconDeepseek }], defaultValue: 'alpha' }));",
+        "const { Attachments } = await import('@opentiny/tiny-robot-react/attachments');",
         "function OverlayProbe() { const ref = useDropzone({ onDraggingChange() {}, onDrop() {}, onError() {} }); return React.createElement('div', { ref }, React.createElement(DragOverlay, { isDragging: true, overlayTitle: 'Drop files' })); }",
         'const overlayHtml = renderToString(React.createElement(OverlayProbe));',
+        'globalThis.File = undefined;',
+        "const attachments = renderToString(React.createElement(Attachments, { items: [{ url: '/report.pdf' }] }));",
+        "if (!attachments.includes('report.pdf') || !attachments.includes('data-file-type=\"pdf\"')) throw new Error('Attachments SSR rendering failed');",
         'console.error = origError;',
         "if (!overlayHtml.includes('display:none') || !overlayHtml.includes('Drop files')) throw new Error('DragOverlay SSR markup missing');",
         "if (ssrErrors.length > 0) throw new Error('React SSR emitted console.error warnings: ' + ssrErrors.join(' | '));",
@@ -731,7 +766,9 @@ import {
   TrSvgIconDirective,
   isRawSvgIconDescriptor,
   type AngularModelSelectorOption,
+  type AttachmentMouseEvent,
 } from '@opentiny/tiny-robot-angular'
+import type { Attachment } from '@opentiny/tiny-robot-core/attachments'
 import { IconDeepseek } from '@opentiny/tiny-robot-svgs/raw'
 
 @Component({
@@ -759,6 +796,7 @@ class ThemeToggle {
     TrThemeProviderComponent,
     ThemeToggle,
     TrSvgIconDirective,
+    TrAttachmentsComponent,
     TrModelSelectorComponent,
     TrModelSelectorTriggerDirective,
     TrModelSelectorHeaderDirective,
@@ -793,6 +831,7 @@ class ThemeToggle {
     <tr-drag-overlay [isDragging]="true" [dragTarget]="target">
       <ng-template trDragOverlayContent let-isDragging="isDragging">{{ label(isDragging) }}</ng-template>
     </tr-drag-overlay>
+    <tr-attachments [(items)]="attachmentItems" (download)="cancel($event)" />
     <tr-anchor [items]="items" [expanded]="true" expandTrigger="manual" [searchOptions]="{}">
       <ng-template trAnchorItem let-item="item">{{ item.label.toUpperCase() }}</ng-template>
       <ng-template trAnchorSearch let-query="searchQuery" let-setQuery="setSearchQuery">
@@ -809,8 +848,10 @@ export class SmokeComponent {
   readonly senderExtensions = [mention([{ label: 'Ada', value: 'engineer' }]), suggestion([{ content: 'Java' }]), template([])]
   readonly files = [{ id: 'note', url: '/note.txt' }]
   acceptItems(files: { id?: string }[]) { return files.map(file => file.id) }
+  attachmentItems: readonly Attachment[] = [{ url: '/report.pdf' }]
   accept(files: File[]) { return files.map((file) => file.name) }
   label(isDragging: boolean) { return isDragging ? 'Drop files' : '' }
+  cancel({ event }: AttachmentMouseEvent) { event.preventDefault() }
 }
 `,
   )

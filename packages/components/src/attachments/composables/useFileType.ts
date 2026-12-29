@@ -1,11 +1,7 @@
-import { computed, type Component, type ComputedRef } from 'vue'
-import type { FileType, BaseFileType, FileTypeMatcher } from '../index.type'
-import {
-  detectFileType as detectSharedFileType,
-  formatFileSize,
-  generateAttachmentId,
-  normalizeAttachments as normalizeSharedAttachments,
-} from '@opentiny/tiny-robot-core/attachments'
+import { computed } from 'vue'
+import type { Component } from 'vue'
+import { getAttachmentIcon, type BaseFileType } from '@opentiny/tiny-robot-core/attachments'
+import type { FileCardProps } from '../index.type'
 import {
   IconFileImage,
   IconFilePdf,
@@ -27,24 +23,31 @@ const DefaultIcons: Record<BaseFileType, Component> = {
 }
 
 interface UseFileTypeOptions {
-  customIcons?: Record<string, Component>
-  fileMatchers?: FileTypeMatcher[]
+  /**
+   * 自定义图标
+   */
+  customIcons?: FileCardProps['fileIcons']
+
+  /**
+   * 自定义文件类型匹配器
+   */
+  fileMatchers?: FileCardProps['fileMatchers']
 }
 
-export function useFileType(options: UseFileTypeOptions = {}) {
-  const { customIcons, fileMatchers } = options
-  const getIconComponent = (fileType: FileType = 'other'): ComputedRef<Component> =>
-    computed(() => {
-      if (customIcons?.[fileType]) return customIcons[fileType]
-      const matcher = fileMatchers?.find((entry) => entry.type === fileType)
-      return matcher?.icon || DefaultIcons[fileType as BaseFileType] || DefaultIcons.other
-    })
-  return {
-    detectFileType: (file: File | string) => detectSharedFileType(file, fileMatchers),
-    generateID: generateAttachmentId,
-    formatFileSize,
-    normalizeAttachments: (items: Parameters<typeof normalizeSharedAttachments>[0]) =>
-      normalizeSharedAttachments(items, { fileMatchers }),
-    getIconComponent,
-  }
+export function useFileType(props: FileCardProps) {
+  const options = computed<UseFileTypeOptions>(() => ({
+    customIcons: props.fileIcons,
+    fileMatchers: props.fileMatchers,
+  }))
+  // 获取指定文件类型的图标组件
+  const getIconComponent = () =>
+    computed(() =>
+      getAttachmentIcon<Component>(
+        props.file.fileType ?? 'other',
+        options.value.customIcons,
+        options.value.fileMatchers,
+        DefaultIcons,
+      ),
+    )
+  return { getIconComponent }
 }

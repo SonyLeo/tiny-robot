@@ -222,7 +222,7 @@ export class TrSenderComponent implements ControlValueAccessor {
     this.editorState()?.commands.setContent(content)
   }
   getContent(): string {
-    return this.editorState()?.getText() ?? ''
+    return this.editorState()?.getText({ blockSeparator: String.fromCharCode(10) }) ?? ''
   }
 
   writeValue(value: string | null): void {
@@ -321,6 +321,7 @@ export class TrSenderComponent implements ControlValueAccessor {
         placeholder: () => this.placeholder(),
         extensions: this.structuredExtensions(),
       }),
+      coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: String.fromCharCode(10) } },
       editorProps: {
         attributes: {
           class: 'tr-sender-editor',
@@ -385,7 +386,7 @@ export class TrSenderComponent implements ControlValueAccessor {
         this.blurred.emit(event as FocusEvent)
       },
     })
-    this.textState.set(editor.getText())
+    this.textState.set(editor.getText({ blockSeparator: String.fromCharCode(10) }))
     this.editorState.set(editor)
   }
 
@@ -394,11 +395,11 @@ export class TrSenderComponent implements ControlValueAccessor {
       this.pendingExternal = next
       return
     }
-    if (next === editor.getText()) return
+    if (next === editor.getText({ blockSeparator: String.fromCharCode(10) })) return
     this.silentSync = true
     try {
       editor.commands.setContent(next, { emitUpdate: false })
-      this.textState.set(editor.getText())
+      this.textState.set(editor.getText({ blockSeparator: String.fromCharCode(10) }))
     } finally {
       this.silentSync = false
     }
@@ -415,7 +416,7 @@ export class TrSenderComponent implements ControlValueAccessor {
   private refreshContent(editor: Editor): void {
     if (editor.isDestroyed || this.destroyRef.destroyed) return
     this.documentVersion.update((version) => version + 1)
-    const text = editor.getText()
+    const text = editor.getText({ blockSeparator: String.fromCharCode(10) })
     const previousText = this.textState()
     this.textState.set(text)
     if (this.silentSync || text === previousText) return

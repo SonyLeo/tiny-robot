@@ -50,6 +50,8 @@ ActionButton 支持 icon，DefaultActionButtons 支持 prepend。VoiceButton 的
 - 录音会话中编辑区文档被其他操作修改后，本轮后续 final 在插入和替换模式下均不再自动写入，仍发出 speech-final。新会话重新记录编辑区文档。见 SenderVoiceRecognition CT。
 - 语音处理器与回调按实例归属。新会话和错误清空累计文本，卸载清理延迟任务、原生监听和活跃录制。宿主管理自定义处理器的外部资源。
 
+- 原生 WebSpeechHandler 被外部 dispose 后，当前 Hook 恢复空闲并取消排队重启，可再次显式启动。旧会话回调和旧 Hook 卸载不能影响后继会话。见 SenderVoiceRecognition CT。
+
 ## 7. Verification & References
 
 三端使用相同的浏览器操作验收 SA-01 至 SA-07。文件选择使用真实 File，语音场景通过自定义处理器交付开始、失败、分片和结束，校验事件顺序与最终提交正文。浏览器原生识别的索引去重、停止后回调及清理在单测和 Vue CT 中验证。

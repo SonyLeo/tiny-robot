@@ -4,6 +4,8 @@
  * 用于 TipTap 扩展定义中的 name 属性
  * 这些是注册到编辑器的扩展名称
  */
+export const TEMPLATE_ZERO_WIDTH_REPAIR = 'tinyRobotTemplateZeroWidthRepair'
+
 export const EXTENSION_NAMES = {
   /** Template 扩展（包含 TemplateBlock 和 TemplateSelect 子扩展） */
   TEMPLATE: 'template',

@@ -11,7 +11,7 @@ const show = computed(() =>
 </script>
 
 <template>
-  <span v-if="show" class="tr-sender-word-counter">
+  <span v-if="show" class="tr-sender-word-counter" data-testid="sender-word-counter">
     <span :class="{ 'is-over-limit': isOverLimit }">{{ characterCount }}</span>
     <span>/{{ maxLength }}</span>
   </span>

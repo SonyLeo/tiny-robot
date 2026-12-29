@@ -45,6 +45,7 @@ const handleClick = () => {
     popper-class="tr-submit-button-tooltip-popper"
   >
     <div
+      data-testid="sender-submit-button"
       :class="[
         'tr-sender-submit-button',
         {
@@ -62,6 +63,7 @@ const handleClick = () => {
   <!-- 无 tooltip 或 loading 时直接渲染 -->
   <div
     v-else
+    data-testid="sender-submit-button"
     :class="[
       'tr-sender-submit-button',
       {

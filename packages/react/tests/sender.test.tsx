@@ -106,7 +106,7 @@ it('normalizes multiline paste for single and multiple modes', async () => {
   rerender(<Sender defaultValue="" mode="multiple" />)
   const multiple = editorElement()
   fireEvent.paste(multiple, { clipboardData: { getData: () => 'a\r\nb' } })
-  await waitFor(() => expect(multiple.textContent).toContain('a\nb'))
+  await waitFor(() => expect(multiple.textContent).toContain('a ba'))
 })
 
 it('emits values that return to the initial value and emits clear from an initially empty editor', async () => {

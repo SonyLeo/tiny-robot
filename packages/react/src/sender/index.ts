@@ -13,7 +13,8 @@ export * from './attachments'
 export * from './voice'
 export { useSenderContext, useSenderContentRegistration } from './context'
 export type { SenderActionConfig, SenderContextValue } from './context'
-export type { Attachment, FileTypeMatcher } from '@opentiny/tiny-robot-core/attachments'
+export type { Attachment } from '@opentiny/tiny-robot-core/attachments'
+export type { FileTypeMatcher } from '../attachments/Attachments'
 export type { SpeechCallbacks, SpeechHandler, SpeechConfig, SpeechState } from '@opentiny/tiny-robot-core/sender/speech'
 export type {
   MentionItem,

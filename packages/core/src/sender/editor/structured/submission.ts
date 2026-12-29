@@ -24,7 +24,8 @@ export function getSenderSubmission(editor: Editor): { text: string; structuredD
     items = getMentionStructuredData(editor)
     text = getTextWithMentions(editor)
   }
-  return { text: text || editor.getText(), structuredData: items.length ? items : undefined }
+  if (!template && !mention) text = editor.getText({ blockSeparator: '\n' })
+  return { text, structuredData: items.length ? items : undefined }
 }
 export function isSenderStructuredPopupActive(editor: Editor): boolean {
   return Boolean(

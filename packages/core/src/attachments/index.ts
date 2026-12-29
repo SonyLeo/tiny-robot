@@ -1,2 +1,5 @@
-export * from './rules'
-export * from './utils'
+export * from './attachments'
+export type * from './types'
+export { generateAttachmentId, validateUploadFiles } from './rules'
+export { getStringDetectionCandidates, getUrlDisplayName } from './url'
+export type { AttachmentMatcher as FileTypeMatcher } from './types'

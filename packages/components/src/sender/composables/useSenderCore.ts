@@ -258,7 +258,7 @@ export function useSenderCore(props: SenderPropsWithDefaults, emit: SenderEmits)
   }
 
   const getContent = () => {
-    return editor.value?.getText() || ''
+    return editor.value?.getText({ blockSeparator: '\n' }) || ''
   }
 
   // ========================================

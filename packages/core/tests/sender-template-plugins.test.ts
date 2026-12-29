@@ -272,7 +272,7 @@ describe('shared template document maintenance', () => {
       clipboardData: { types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? value : '') },
       preventDefault: vi.fn(),
     } as unknown as ClipboardEvent
-    expect(plugin.props.handlePaste!.call(plugin, editor.view, event, undefined!)).toBe(true)
+    expect(plugin.props.handlePaste!.call(plugin, editor.view, event, undefined!, false)).toBe(true)
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(editor.state.doc.textContent).toBe(value.replaceAll('\n', ''))
   })
@@ -287,7 +287,7 @@ describe('shared template document maintenance', () => {
     const event = {
       clipboardData: { types, getData: (type: string) => (type === 'text/html' ? html : '') },
     } as unknown as ClipboardEvent
-    expect(plugin.props.handlePaste!.call(plugin, editor.view, event, undefined!)).toBe(false)
+    expect(plugin.props.handlePaste!.call(plugin, editor.view, event, undefined!, false)).toBe(false)
     expect(editor.state.doc.textContent).toBe('')
   })
 

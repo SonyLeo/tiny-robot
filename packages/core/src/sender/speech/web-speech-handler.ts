@@ -25,6 +25,7 @@ interface SpeechRecognition {
 export class WebSpeechHandler implements SpeechHandler {
   private recognition?: SpeechRecognition
   private stopping = false
+  private onDispose?: () => void
 
   /**
    * 初始化语音识别实例
@@ -113,14 +114,18 @@ export class WebSpeechHandler implements SpeechHandler {
     this.recognition.onerror = null
     this.recognition = undefined
     this.stopping = false
+    this.onDispose = undefined
   }
 
   /**
    * 开始语音识别
    * @param callbacks 语音识别回调函数集合
    */
-  start(callbacks: SpeechCallbacks): void {
-    if (this.recognition) return
+  start(callbacks: SpeechCallbacks & { onDispose?: () => void }): void {
+    if (this.recognition) {
+      callbacks.onError(new Error('语音识别已在运行'))
+      return
+    }
     if (!this.isSupported()) {
       callbacks.onError(new Error('浏览器不支持语音识别'))
       return
@@ -129,6 +134,7 @@ export class WebSpeechHandler implements SpeechHandler {
     try {
       const recognition = this.initialize()
       this.recognition = recognition
+      this.onDispose = callbacks.onDispose
       this.setupEventHandlers(recognition, callbacks)
       recognition.start()
     } catch (error) {
@@ -154,11 +160,13 @@ export class WebSpeechHandler implements SpeechHandler {
   dispose(): void {
     const recognition = this.recognition
     const shouldStop = !this.stopping
+    const onDispose = this.onDispose
     this.cleanup()
     try {
       if (shouldStop) recognition?.stop()
     } catch (error) {
       console.warn('停止语音识别时发生错误:', error)
     }
+    onDispose?.()
   }
 }

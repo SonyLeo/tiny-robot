@@ -43,6 +43,9 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
     content: props.modelValue ?? props.defaultValue ?? '',
     extensions: buildExtensions(),
     autofocus: props.autofocus ? 'end' : false,
+    coreExtensionOptions: {
+      clipboardTextSerializer: { blockSeparator: '\n' },
+    },
     editorProps: {
       attributes: {
         class: 'tr-sender-editor',
@@ -68,7 +71,7 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
 
               hasPendingModelValue.value = false
               const externalValue = props.modelValue ?? ''
-              if (externalValue !== currentEditor.getText()) {
+              if (externalValue !== currentEditor.getText({ blockSeparator: '\n' })) {
                 currentEditor.commands.setContent(externalValue, { emitUpdate: false })
               }
             }, 0)
@@ -89,7 +92,7 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
       },
     },
     onUpdate: (props) => {
-      const text = props.editor.getText()
+      const text = props.editor.getText({ blockSeparator: '\n' })
       emit('update:modelValue', text)
       emit('input', text)
     },
@@ -110,7 +113,7 @@ export function useEditor(props: SenderPropsWithDefaults, emit: SenderEmits): Us
         return
       }
 
-      if (editor.value && newValue !== editor.value.getText()) {
+      if (editor.value && newValue !== editor.value.getText({ blockSeparator: '\n' })) {
         editor.value.commands.setContent(newValue ?? '', { emitUpdate: false })
       }
     },

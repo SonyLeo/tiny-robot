@@ -10,6 +10,7 @@ import {
   type SenderHandle,
   type SpeechCallbacks,
 } from '../src/sender'
+import type { Attachment } from '@opentiny/tiny-robot-core/attachments'
 
 afterEach(cleanup)
 Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] })
@@ -127,8 +128,10 @@ it('validates uploads and retains voice draft after external editing', async () 
 })
 
 it('previews only successful images and honors cancelable download and custom actions', async () => {
-  const preview = vi.fn()
-  const download = vi.fn((event: React.MouseEvent) => event.preventDefault())
+  const preview = vi.fn((event: MouseEvent, _file: Attachment) => {
+    void event
+  })
+  const download = vi.fn((event: MouseEvent, _file: Attachment) => event.preventDefault())
   const action = vi.fn()
   const handler = vi.fn()
   const files = [
@@ -143,15 +146,16 @@ it('previews only successful images and honors cancelable download and custom ac
     },
   ]
   const { rerender } = render(<Attachments items={files} variant="picture" onPreview={preview} />)
-  fireEvent.click(screen.getByRole('button', { name: 'one.png' }))
+  fireEvent.click(screen.getByRole('img', { name: 'one.png' }))
   expect(preview).toHaveBeenCalledOnce()
-  expect(screen.getByRole('dialog')).toBeDefined()
-  expect(screen.getByRole('button', { name: '上一张' }).hasAttribute('disabled')).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: '下一张' }))
-  expect(screen.getByRole('button', { name: '下一张' }).hasAttribute('disabled')).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: '关闭' }))
-  fireEvent.click(screen.getByRole('button', { name: 'pending.png' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.querySelector('.tr-image-preview')).toBeDefined()
+  const dialog = document.querySelector('.tr-image-preview')!
+  expect(dialog.querySelector('[aria-label="上一张"]')?.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(dialog.querySelector('[aria-label="下一张"]')!)
+  expect(dialog.querySelector('[aria-label="下一张"]')?.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(dialog.querySelector('[aria-label="关闭预览"]')!)
+  fireEvent.click(screen.getByRole('img', { name: 'pending.png' }))
+  expect(document.querySelector('.tr-image-preview')).toBeNull()
   rerender(
     <Attachments
       items={files.slice(0, 1)}

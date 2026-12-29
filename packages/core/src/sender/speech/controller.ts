@@ -10,19 +10,13 @@ import { WebSpeechHandler } from './web-speech-handler'
  * @param onSessionStart 初始化本轮状态，浏览器启动事件可能晚于停止请求
  * @returns 语音识别控制器
  */
+
 export function createSpeechSessionController(
   options: SpeechHookOptions,
   onSessionStart?: () => void,
   initialState?: SpeechState,
 ) {
   const listeners = new Set<() => void>()
-  const speechState = new Proxy(initialState ?? { isRecording: false, isSupported: false, error: undefined }, {
-    set(target, key: keyof SpeechState, value) {
-      Reflect.set(target, key, value)
-      for (const listener of [...listeners]) listener()
-      return true
-    },
-  })
   // 使用 ref 存储 options，确保能获取最新值
   const optionsRef = { value: options }
   let disposed = false
@@ -34,13 +28,35 @@ export function createSpeechSessionController(
   let cancelSession: (() => void) | undefined
   let stopCompleted = false
 
+  // 语音识别状态
+  const speechState = new Proxy(
+    initialState ?? {
+      isRecording: false,
+      isSupported: false,
+      error: undefined,
+    },
+    {
+      set(target, key: keyof SpeechState, value) {
+        Reflect.set(target, key, value)
+        for (const listener of [...listeners]) listener()
+        return true
+      },
+    },
+  )
+
   // 检查是否支持（对于内置 Handler，提前检查避免无效创建）
   const isBuiltinSupported = WebSpeechHandler.isSupported()
   speechState.isSupported = options.customHandler ? options.customHandler.isSupported() : isBuiltinSupported
 
   // 选择语音处理器：如果提供了 customHandler，直接使用；否则在支持的情况下创建 WebSpeechHandler
-  const nativeHandler = !options.customHandler && isBuiltinSupported ? new WebSpeechHandler(options) : null
-  const handler: SpeechHandler | null = options.customHandler ?? nativeHandler
+  const customHandler = options.customHandler
+  const nativeHandler = !customHandler && isBuiltinSupported ? new WebSpeechHandler(options) : null
+  const handler: SpeechHandler | null = customHandler ?? nativeHandler
+  // 子类覆写启停方法后仍遵循自定义处理器的停止契约。
+  const waitsForNativeEnd =
+    handler instanceof WebSpeechHandler &&
+    handler.start === WebSpeechHandler.prototype.start &&
+    handler.stop === WebSpeechHandler.prototype.stop
 
   const stopSession = () => {
     const callbacks = activeCallbacks
@@ -53,7 +69,7 @@ export function createSpeechSessionController(
       const finish = completeStop
       const completion = handler.stop()
       // 原生识别器通过 onEnd 收尾，自定义处理器也可以通过返回 Promise 等待尾段。
-      if (nativeHandler) return
+      if (waitsForNativeEnd) return
       if (completion) void completion.then(finish, onStopError)
       else finish?.()
     } catch (error) {
@@ -96,7 +112,7 @@ export function createSpeechSessionController(
       speechState.isRecording = false
       if (!disposed) optionsRef.value.onEnd?.(transcript)
     }
-    const callbacks: SpeechCallbacks = {
+    const callbacks: SpeechCallbacks & { onDispose?: () => void } = {
       onStart: () => {
         if (!isCurrent() || stopping || ended || speechState.isRecording) return
         speechState.isRecording = true
@@ -118,7 +134,7 @@ export function createSpeechSessionController(
         // speech-end 的监听方仍可取消重启或主动开始下一轮。
         if (!restartRequested || disposed || activeCallbacks) return
         restartRequested = false
-        if (nativeHandler) start()
+        if (waitsForNativeEnd) start()
         // 短暂延迟后重新开始
         else restartTimer = setTimeout(start, 200)
       },
@@ -131,6 +147,21 @@ export function createSpeechSessionController(
         speechState.isRecording = false
         optionsRef.value.onError?.(error)
       },
+    }
+    if (waitsForNativeEnd) {
+      // 强制释放后不会再收到原生 end，必须同时取消等待中的重启。
+      callbacks.onDispose = () => {
+        if (!isCurrent()) return
+        clearTimeout(restartTimer)
+        restartTimer = undefined
+        restartRequested = false
+        activeCallbacks = undefined
+        stopping = false
+        stopCompleted = false
+        completeStop = undefined
+        cancelSession = undefined
+        notifyEnd()
+      }
     }
     const onStartError = (error: unknown) => {
       callbacks.onError(error instanceof Error ? error : new Error('启动失败'))
@@ -192,7 +223,7 @@ export function createSpeechSessionController(
       stopping = false
       return
     }
-    if (stopping && !nativeHandler) {
+    if (stopping && !waitsForNativeEnd) {
       cancelSession?.()
       return
     }
@@ -208,7 +239,7 @@ export function createSpeechSessionController(
     if (nativeHandler) {
       nativeHandler.dispose()
     } else {
-      if (stopping) cancelSession?.()
+      if (stopping && !waitsForNativeEnd) cancelSession?.()
       else stopSession()
       // 卸载时不触发 onEnd 回调，避免不必要的副作用
     }

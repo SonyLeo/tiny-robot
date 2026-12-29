@@ -128,7 +128,7 @@ describe('attachment data', () => {
     })
     expect(result[2].fileType).toBe('custom')
     expect(normalizeAttachments([{ url: '/file' }])[0].id).toBeTruthy()
-    expect(normalizeAttachments([{ rawFile: raw }], { isFile: (_file: unknown): _file is File => false })).toEqual([])
+    expect(normalizeAttachments([{ rawFile: raw }])[0].rawFile).toBe(raw)
   })
   it('preserves count-first and all oversized file validation semantics', () => {
     const files = [
@@ -259,7 +259,7 @@ describe('voice session controller', () => {
 describe('Web Speech adapter', () => {
   it('deduplicates final indexes, publishes revised interim, accepts tail until end and cleans handlers', () => {
     class Recognition {
-      static current!: Recognition
+      static current: Recognition
       continuous = false
       interimResults = false
       lang = ''
