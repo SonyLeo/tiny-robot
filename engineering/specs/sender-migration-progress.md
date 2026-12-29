@@ -21,17 +21,17 @@
 
 ### 阶段总表
 
-| 阶段   | 状态                           | 分支或交付                                                                                | 下一门槛                                       |
-| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 阶段 0 | 集成参考已整理，联合验证有缺项 | refactor/sender-core-state                                                                | 按各阶段重新拆分与验收                         |
-| P1     | 独立验收通过，已合入上游       | refactor/sender-p1-core-rules，[PR #642](https://github.com/opentiny/tiny-robot/pull/642) | 为 P2 更新基线                                 |
-| P2     | 工作树与基线测试就绪，待实施   | refactor/sender-p2-editor-core                                                            | 同步 P1 合入后的上游基线，再由用户手动派发实现 |
-| P3     | 待 P2                          | 结构化编辑与 Vue                                                                          | 模板事务、节点身份、有序序列化与结构化 CT/E2E  |
-| P4     | 待 P2，可与 P3 并行            | 共享样式与 Vue 布局                                                                       | 统一 DOM/CSS 契约，与 P3 联验                  |
-| P5     | 待 P3、P4                      | React Sender                                                                              | 回调参数、StrictMode、SSR 与公开产物           |
-| P6     | 待 P3、P4，可与 P5 并行        | Angular Sender                                                                            | 修正换行断言，验证 Zoneless、Forms 和公开产物  |
-| P7     | 待 P5、P6                      | 注册、上传与附件                                                                          | 三端外部载荷和实例隔离                         |
-| P8     | 待 P5、P6，可与 P7 并行        | 共享语音与三端接入                                                                        | 共享 handler 所有权、模板事务与卸载联验        |
+| 阶段   | 状态                           | 分支或交付                                                                                | 下一门槛                                      |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 阶段 0 | 集成参考已整理，联合验证有缺项 | refactor/sender-core-state                                                                | 按各阶段重新拆分与验收                        |
+| P1     | 独立验收通过，已合入上游       | refactor/sender-p1-core-rules，[PR #642](https://github.com/opentiny/tiny-robot/pull/642) | P2 基线已同步                                 |
+| P2     | 上游基线已同步，待实施         | refactor/sender-p2-editor-core                                                            | 用户手动派发单个实现者                        |
+| P3     | 待 P2                          | 结构化编辑与 Vue                                                                          | 模板事务、节点身份、有序序列化与结构化 CT/E2E |
+| P4     | 待 P2，可与 P3 并行            | 共享样式与 Vue 布局                                                                       | 统一 DOM/CSS 契约，与 P3 联验                 |
+| P5     | 待 P3、P4                      | React Sender                                                                              | 回调参数、StrictMode、SSR 与公开产物          |
+| P6     | 待 P3、P4，可与 P5 并行        | Angular Sender                                                                            | 修正换行断言，验证 Zoneless、Forms 和公开产物 |
+| P7     | 待 P5、P6                      | 注册、上传与附件                                                                          | 三端外部载荷和实例隔离                        |
+| P8     | 待 P5、P6，可与 P7 并行        | 共享语音与三端接入                                                                        | 共享 handler 所有权、模板事务与卸载联验       |
 
 ### 分支与恢复信息
 
@@ -40,7 +40,7 @@
 - 集成工作树目录名为 `tiny-robot-sender-core-state`，归档前 HEAD 为 `4ae24a894ce984477a60f2cc252924e138c42762`。阶段 0 集成提交为 `0a2d051d951b7b28cdde4f9c626e315fd526215b`。
 - P1 工作树目录名为 `tiny-robot-sender-p1`，原基线为 `a940306456b7f61d1c0f52790b74b3705bb09e13`，实现提交为 `671d5827f36c27726e99c64b1813fcd5f58a6c67`。
 - P1 于 `2026-12-29T09:03:33Z` 合入，上游合入提交及本次核对的 develop 均为 `3f73174af4418a19026f6cba8206ea90fb69af57`。GitHub 显示评审通过且 PR 已合并。
-- P2 工作树目录名为 `tiny-robot-sender-p2`，分支为 `refactor/sender-p2-editor-core`，HEAD 仍为 `671d5827f36c27726e99c64b1813fcd5f58a6c67`，工作区干净、实现差异为空。更新到上游的操作待安排，本轮归档只记录该依赖变化。
+- P2 工作树目录名为 `tiny-robot-sender-p2`，分支为 `refactor/sender-p2-editor-core`，基线与 HEAD 均为 `3f73174af4418a19026f6cba8206ea90fb69af57`，已同步 P1 合入后的上游 develop，工作区干净、实现差异为空。
 - 原 P1 提取参考为 `e3bf49080379c8365e75366b5b2a290b6cae1dbb`。原共享编辑器提交为 `92d6dd10ee68fdbc1af86a5502f7fb58cdab0c4d`，其 37 个改动路径同时包含 React、Angular 等后续范围。按路径与代码块提取 P2。
 
 以上工作树均放在主仓库同级目录。换机器后按本机工作区选择路径，先查询现有分支和 worktree，再通过 `git worktree add <本机绝对路径> <分支>` 创建所需工作树并核对注册。文中仓库文件路径均相对其所属工作树根目录解析。集成参考通过 `origin/refactor/sender-core-state` 获取，其中文档也可通过 `git show origin/refactor/sender-core-state:<仓库内路径>` 读取。
@@ -49,7 +49,7 @@
 
 ## 3. 当前交接 · P2
 
-P1 合入后，现有 P2 开工基线需要更新。以下提示词已包含该前置门槛，实施前重新查询上游提交和实际工作区。用户手动派发单个实现者，负责人随后独立复审完整差异与证据。
+P2 开工基线已同步至 P1 合入后的上游 develop。实施前重新查询上游提交和实际工作区，记录实际 BASE。用户手动派发单个实现者，负责人随后独立复审完整差异与证据。
 
 ### P2 实施与验证提示词
 
@@ -57,8 +57,8 @@ P1 合入后，现有 P2 开工基线需要更新。以下提示词已包含该�
 
 - Worktree 使用本机 `git worktree list --porcelain` 中对应分支的路径，目录名参考 `tiny-robot-sender-p2`。
 - 分支：refactor/sender-p2-editor-core
-- 已创建工作树的初始 HEAD 为 671d5827f36c27726e99c64b1813fcd5f58a6c67。P1 #642 已合入，上游核对值为 3f73174af4418a19026f6cba8206ea90fb69af57。开工先重新检查实际状态，并由负责人安排更新基线。记录更新后的实际 BASE，再开始实现及验证。
-- P2 的目标基线为包含 P1 合入结果的最新 robot/develop。未来 PR 目标为上游 develop。本次归档仅更新交接要求，工作树基线更新待安排。
+- 当前基线与 HEAD 为 3f73174af4418a19026f6cba8206ea90fb69af57，已包含 P1 #642 合入结果。开工先重新检查实际状态，记录实际 BASE，再开始实现及验证。
+- P2 基于最新 robot/develop，未来 PR 目标为上游 develop。上游后续变化时由负责人协调同步并复验。
 - 保留用户已有编辑和注释。禁止自行 commit、push、merge、reset、rebase、删分支、创建 PR 或派发其他 Agent。
 
 #### 开工资料
@@ -168,7 +168,9 @@ Lines        : 98.96% (1428/1443)
 
 必要日志摘录为 `60 passed (1.7m)`。构建生成的 defaults.css 曾出现仅换行状态变化，核对工作区过滤后 blob、索引与 HEAD 一致后恢复，最终工作区干净。
 
-当前 P2 待完成基线更新、实现、实现后的 Core coverage/type-check、Vue/CT 类型、受影响 CT、Vue E2E、发布安装和 tarball 检查，以及完整差异独立复审。更新基线后重跑受影响的开工检查，记录实际 SHA。
+随后执行 `git fetch robot develop` 和 `git rebase --onto robot/develop 671d5827f36c27726e99c64b1813fcd5f58a6c67`，均退出 0，P2 HEAD 更新为 3f73174af4418a19026f6cba8206ea90fb69af57。迁移前后 tree 均为 b6cb0357cc22157a3f3eca17868661e884e13800，文件内容完全相同。本次检查工作区干净、相对 robot/develop 的差异为空、两个 diff --check 通过，并核对 worktree 注册。测试沿用上述旧 SHA 的开工记录，本次迁移后的测试执行数为 0。
+
+当前 P2 待完成实现、实现后的 Core coverage/type-check、Vue/CT 类型、受影响 CT、Vue E2E、发布安装和 tarball 检查，以及完整差异独立复审，验证证据绑定实际实现与基线。
 
 ### 阶段 0 集成参考 · 2026-12-28
 
