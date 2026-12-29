@@ -19,6 +19,8 @@
 | Core Store 与框架适配 | [Core Store 与框架适配契约](./core-store-and-adapters.md)   | Active | DEC-0001、DEC-0003、DEC-0004 |
 | Sender 三端迁移       | [Sender 三端迁移分阶段验收契约](./sender-migration-plan.md) | Active | DEC-0004、DEC-0006、DEC-0008 |
 
+Sender 各阶段状态、当前交接和验收历史见 [Sender 迁移进度与交接](./sender-migration-progress.md)。
+
 ## 维护红线
 
 1. **何时必须更新**：当公开 API、用户可观察行为、DOM/ARIA 契约、受控/非受控语义、兼容性或系统不变量发生变化时，必须同步更新对应 Spec。普通内部重构、注释和格式调整无需改动。
