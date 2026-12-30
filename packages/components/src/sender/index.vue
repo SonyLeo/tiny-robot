@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@opentiny/tiny-robot-styles/sender.css'
 import { SenderProps, SenderEmits, SenderSlots } from './index.type'
 import { useSenderCore } from './composables/useSenderCore'
 import SingleLineLayout from './components/layouts/SingleLineLayout.vue'
@@ -81,70 +82,3 @@ defineExpose(expose)
     </MultiLineLayout>
   </div>
 </template>
-
-<style lang="less" scoped>
-.tr-sender {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  background-color: var(--tr-sender-bg-color);
-  border-radius: var(--tr-sender-border-radius);
-  box-shadow: var(--tr-sender-box-shadow);
-  transition: box-shadow var(--tr-sender-transition-duration);
-
-  // 禁用状态样式
-  &.is-disabled {
-    background-color: var(--tr-sender-bg-color-disabled);
-    cursor: not-allowed;
-    box-shadow: none;
-
-    :deep(.ProseMirror) {
-      cursor: not-allowed;
-      pointer-events: none;
-      -webkit-text-fill-color: var(--tr-sender-text-color-disabled);
-      color: var(--tr-sender-text-color-disabled);
-      opacity: 1;
-
-      &.is-empty::before {
-        -webkit-text-fill-color: var(--tr-sender-placeholder-color-disabled);
-        color: var(--tr-sender-placeholder-color-disabled);
-        opacity: 1;
-      }
-    }
-  }
-
-  // 自动切换模式时的过渡动画
-  &.is-auto-switching {
-    :deep(.ProseMirror) {
-      transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
-    }
-  }
-}
-
-// 编辑器内容区域样式优化
-:deep(.tr-sender-editor-content) {
-  .ProseMirror {
-    transition: height 0.2s ease;
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    &::-webkit-scrollbar {
-      width: 8px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: rgba(0, 0, 0, 0.2);
-      border-radius: 4px;
-
-      &:hover {
-        background: rgba(0, 0, 0, 0.3);
-      }
-    }
-  }
-}
-</style>

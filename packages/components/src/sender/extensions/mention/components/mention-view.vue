@@ -28,21 +28,3 @@ defineProps<Props>()
     >{{ extension.options.char }}{{ node.attrs.label }}</NodeViewWrapper
   >
 </template>
-
-<style lang="less" scoped>
-.mention {
-  display: inline;
-  color: var(--tr-sender-mention-color);
-  background: var(--tr-sender-mention-bg);
-  padding: 2px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background 0.2s;
-
-  &:hover {
-    background: var(--tr-sender-mention-hover-bg);
-  }
-}
-</style>

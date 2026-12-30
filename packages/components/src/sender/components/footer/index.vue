@@ -22,26 +22,3 @@ const slotScope = useSlotScope()
     </div>
   </div>
 </template>
-
-<style lang="less" scoped>
-.tr-sender-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--tr-sender-footer-padding);
-  gap: var(--tr-sender-footer-gap);
-
-  &-left {
-    display: flex;
-    align-items: center;
-    gap: var(--tr-sender-gap);
-  }
-
-  &-right {
-    display: flex;
-    align-items: center;
-    gap: var(--tr-sender-gap);
-    margin-left: auto;
-  }
-}
-</style>

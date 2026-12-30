@@ -82,7 +82,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="listRef" class="mention-list">
+  <div ref="listRef" class="mention-list tr-sender-mention-list">
     <!-- 提及项列表 -->
     <button
       v-for="(item, index) in items"
@@ -102,93 +102,3 @@ defineExpose({
     </div>
   </div>
 </template>
-
-<style lang="less" scoped>
-.mention-list {
-  background: var(--tr-sender-mention-list-bg);
-  border-radius: 12px;
-  box-shadow: var(--tr-sender-mention-list-shadow);
-  padding: 6px;
-  max-height: 320px;
-  overflow-y: auto;
-  max-width: 320px;
-
-  // 滚动条样式
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-    margin: 6px 0;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--tr-sender-mention-scrollbar-thumb);
-    border-radius: 4px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-
-    &:hover {
-      background: var(--tr-sender-mention-scrollbar-thumb-hover);
-      background-clip: padding-box;
-    }
-  }
-}
-
-.mention-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-  user-select: none;
-
-  // Button reset
-  border: none;
-  background: transparent;
-  width: 100%;
-  text-align: left;
-  font-size: 14px;
-  font-weight: 500;
-
-  &:hover {
-    background: var(--tr-sender-mention-item-hover-bg);
-  }
-
-  &.is-selected {
-    background: var(--tr-sender-mention-item-selected-bg);
-  }
-}
-
-.mention-icon {
-  font-size: 22px;
-  line-height: 1;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mention-label {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--tr-sender-mention-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.4;
-}
-
-.mention-empty {
-  padding: 20px 12px;
-  text-align: center;
-  color: var(--tr-sender-mention-text-tertiary);
-  font-size: 14px;
-}
-</style>

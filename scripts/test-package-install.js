@@ -196,6 +196,9 @@ function assertInstalledSender(consumerDirectory) {
   for (const entry of ['sender/index.js', 'sender-actions/index.js', 'style.css']) {
     assert.ok(fs.statSync(require.resolve(`${name}/dist/${entry}`)).size > 0)
   }
+  const vueCss = fs.readFileSync(require.resolve(`${name}/dist/style.css`), 'utf8')
+  assert.equal([...vueCss.matchAll(/\.tr-sender-single-layout\s+\.tr-sender-main\s*\{/g)].length, 1)
+  assert.match(vueCss, /\.tr-sender-template-select-dropdown\s*\{/)
 
   assertInstalledCoreEditor(consumerDirectory)
 

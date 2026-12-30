@@ -10,6 +10,7 @@ test.describe('Sender popups in floating Layout', () => {
       const host = surface.locator('[data-tr-floating-overlay-host]')
       const popup = page.locator(type === 'mention' ? '.mention-list' : '.suggestion-list')
 
+      await surface.evaluate((element) => element.setAttribute('data-tr-color-mode', 'dark'))
       await editor.fill(type === 'mention' ? '@' : 'E')
       await expect(popup).toBeVisible()
       await expect
@@ -17,6 +18,9 @@ test.describe('Sender popups in floating Layout', () => {
         .toBe(true)
       await expect(popup).toHaveCSS('pointer-events', 'auto')
       await expect(host).toHaveCSS('pointer-events', 'none')
+      await expect(editor).toHaveCSS('color', 'rgb(230, 230, 230)')
+      await expect(popup).toHaveCSS('background-color', 'rgb(51, 51, 51)')
+      await expect(popup).toHaveCSS('z-index', type === 'mention' ? '1000' : '2000')
 
       await popup.locator(type === 'mention' ? '.mention-item' : '.suggestion-list__item').click()
       await expect(popup).toHaveCount(0)

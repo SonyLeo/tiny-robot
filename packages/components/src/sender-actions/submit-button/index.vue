@@ -85,68 +85,6 @@ const handleClick = () => {
   </div>
 </template>
 
-<style lang="less" scoped>
-.tr-sender-submit-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  user-select: none;
-
-  &__icon {
-    font-size: var(--tr-sender-button-size-submit, 36px);
-    color: var(--tr-color-primary, #1476ff);
-    border-radius: 50%;
-    transition: color 0.2s;
-  }
-
-  &:not(.is-disabled):not(.is-loading):hover &__icon {
-    color: #126deb;
-  }
-
-  &.is-disabled &__icon {
-    color: var(--tr-text-disabled, #c0c4cc);
-    color: color-mix(in srgb, var(--tr-color-primary) 35%, var(--tr-container-bg-default));
-    cursor: not-allowed;
-  }
-
-  &__cancel {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 36px;
-    padding: 4px 12px 4px 6px;
-    background-color: rgba(20, 118, 255, 0.06);
-    border-radius: 99px;
-    cursor: pointer;
-    transition: background-color 0.2s;
-
-    &:hover {
-      background-color: rgba(20, 118, 255, 0.1);
-    }
-
-    &.icon-only {
-      background-color: transparent;
-      padding: 0;
-      height: auto;
-    }
-  }
-
-  &__cancel-icon {
-    font-size: 24px;
-    color: var(--tr-color-primary, #1476ff);
-  }
-
-  &__cancel-text {
-    font-size: 14px;
-    color: var(--tr-color-primary, #1476ff);
-    line-height: 24px;
-    height: 24px;
-  }
-}
-</style>
-
 <style lang="less">
 @import '../styles/tooltip.less';
 
