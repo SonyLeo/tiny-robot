@@ -127,6 +127,7 @@ export const templateCommands = {
 
       // 使用 setTimeout 确保在文档更新后执行
       setTimeout(() => {
+        if (editor.isDestroyed) return
         const { state, view } = editor
         const tr = state.tr
 

@@ -4,7 +4,7 @@
 
 import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
-import { watch, isRef } from 'vue'
+import { watch, isRef, type WatchStopHandle } from 'vue'
 import type { TemplateOptions } from '../types'
 import TemplateBlockView from './template-block-view.vue'
 import { ensureZeroWidthChars, keyboardNavigationPlugin, pasteHandlerPlugin } from './plugins'
@@ -26,11 +26,15 @@ export const TemplateBlock = Node.create<TemplateOptions>({
   // 字段内以文本保存换行，DOM 重解析时必须保留这些换行。
   whitespace: 'pre',
 
+  addStorage() {
+    return { watchStopHandle: null as WatchStopHandle | null }
+  },
+
   onCreate() {
     const { items } = this.options
 
     if (items && isRef(items)) {
-      watch(
+      this.storage.watchStopHandle = watch(
         items,
         () => {
           const currentItems = isRef(items) ? items.value : items
@@ -42,6 +46,11 @@ export const TemplateBlock = Node.create<TemplateOptions>({
         { deep: true, immediate: true },
       )
     }
+  },
+
+  onDestroy() {
+    this.storage.watchStopHandle?.()
+    this.storage.watchStopHandle = null
   },
 
   // 节点属性
