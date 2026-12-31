@@ -9,7 +9,7 @@ packages:
   - '@opentiny/tiny-robot-styles'
 decisions: [DEC-0004, DEC-0006, DEC-0008]
 maintainer: Sender migration owners
-last_updated: 2026-12-28
+last_updated: 2026-12-31
 ---
 
 # Sender 三端迁移分阶段验收契约
@@ -28,16 +28,16 @@ Core 纯规则与 Vue 接入先于共享编辑器基础。结构化编辑和共�
 
 这里的依赖表示对应 PR 的完整验收关系。React Sender 完成后可以先验证 React 单端附件或语音接线，但 PR7 与 PR8 的三端验收仍需要 Angular 适配完成。
 
-| PR  | 范围                      | 必要依赖                           | 可并行关系                                    |
-| --- | ------------------------- | ---------------------------------- | --------------------------------------------- |
-| PR1 | Core 纯规则与 Vue 接入    | #599 测试基线、阶段 0 最新上游整合 | 先完成，为后续提供公共规则                    |
-| PR2 | 共享编辑器基础与 Vue 接入 | PR1                                | 确定扩展工厂、IME、粘贴及公开子路径           |
-| PR3 | 结构化编辑与 Vue 接入     | PR2                                | 可与 PR4 并行，先约定节点 DOM、类名与浮层边界 |
-| PR4 | 共享样式与 Vue 布局       | PR2                                | 可与 PR3 并行，随后做联合回归                 |
-| PR5 | React Sender              | PR3、PR4                           | 可与 PR6 并行                                 |
-| PR6 | Angular Sender            | PR3、PR4                           | 可与 PR5 并行                                 |
-| PR7 | 内容注册、上传与附件      | PR5、PR6                           | 可与 PR8 并行                                 |
-| PR8 | 共享语音与三端接入        | PR5、PR6、#632 最终行为            | 可与 PR7 并行                                 |
+| PR  | 范围                      | 必要依赖                           | 可并行关系                                                    |
+| --- | ------------------------- | ---------------------------------- | ------------------------------------------------------------- |
+| PR1 | Core 纯规则与 Vue 接入    | #599 测试基线、阶段 0 最新上游整合 | 先完成，为后续提供公共规则                                    |
+| PR2 | 共享编辑器基础与 Vue 接入 | PR1                                | 确定扩展工厂、IME、粘贴及公开子路径                           |
+| PR3 | 结构化编辑与 Vue 接入     | PR2                                | 可与 PR4、Tiptap 版本维护并行，先约定节点 DOM、类名与浮层边界 |
+| PR4 | 共享样式与 Vue 布局       | PR2                                | 可与 PR3、Tiptap 版本维护并行，随后做联合回归                 |
+| PR5 | React Sender              | PR3、PR4、Tiptap 版本维护          | P3、P4 独立及联合验收完成后可与 PR6 并行                      |
+| PR6 | Angular Sender            | PR3、PR4、Tiptap 版本维护          | P3、P4 独立及联合验收完成后可与 PR5 并行                      |
+| PR7 | 内容注册、上传与附件      | PR5、PR6                           | 可与 PR8 并行                                                 |
+| PR8 | 共享语音与三端接入        | PR5、PR6、#632 最终行为            | 可与 PR7 并行                                                 |
 
 ## 3. PR1–PR8 范围与验收目标
 
@@ -76,6 +76,17 @@ Core 纯规则与 Vue 接入先于共享编辑器基础。结构化编辑和共�
 - 多行粘贴保留空段落。读取、复制、模型回写和普通文本提交使用单个换行分隔段落，覆盖单行模式切换。
 - 粘贴撤销边界符合 #631。外部静默同步不重复发出用户输入事件，等值同步保留选区。
 - Editor 销毁及待执行同步任务清理通过 CT。Core 和 Vue 相关测试/类型检查通过。
+
+### Sender Tiptap 版本维护验证（PR2 后续维护）
+
+Sender 使用的 Tiptap 依赖升级作为 PR2 共享编辑器基础的后续维护单独交付。版本升级不得与 P3 结构化编辑或 P4 共享样式混合迁移，P3、P4 最终联合验收和 P5/P6 开工均使用同一已验收版本。
+
+- 以 [#487](https://github.com/opentiny/tiny-robot/pull/487) 的 `3.17.1` 到 `3.30.5` 作为对照，先核对当前上游、目标版本可用性、所有直接声明和 peer 依赖，再同步 Core、Vue、测试工具及后续框架适配器的实际消费版本。
+- 基于同一上游提交建立旧版、仅升级依赖版和升级后修复版对照。覆盖 Core 无 DOM 入口、Vue Editor 生命周期、同一模板 Ref 多轮卸载重建与监听清理、延迟聚焦、IME、粘贴撤销、Mention、Suggestion、Template、浮层、多实例和公开提交参数。
+- 依赖变化后必须重跑 Core coverage/type-check、Vue 和 CT 类型、Sender CT、共享及应用 E2E、跨框架构建与测试、tarball/安装消费、发布脚本及 Sender 正式视觉。记录测试文件数、通过/失败/跳过数、实际解析版本、peer 冲突和未验证条件。
+- 使用本轮 tarball 在干净的 npm 和 pnpm Chat 项目中核对版本解析、类型、构建和浏览器交互。若升级基线尚未包含 PR3 的 `sender-structured.e2e.spec.ts`，将其列为联合验收必跑项，独立验收时不得计作已通过。
+- #487 的 release 分支 CI、历史审计及旧版结果只能作为对照。没有当前 develop 基线下的升级候选证据，不得宣称 Tiptap 升级通过，也不得放行 P3+P4、P5 或 P6。
+- 该维护步骤完成独立验收后，必须在同一已验收版本上重建 P3+P4 联合候选并复跑联合矩阵。P5/P6 的准入条件包括 P3、P4 各自验收、P3+P4 联合验收和本步骤验收。
 
 ### PR3 · 结构化编辑 + Vue
 
@@ -187,17 +198,18 @@ Core 纯规则与 Vue 接入先于共享编辑器基础。结构化编辑和共�
 
 命令从仓库根目录执行。每个 PR 运行其改动范围相关的最小检查，并在集成节点运行完整的消费端与共享 E2E 验收。
 
-| 变更                             | 必需验证                                                                                                                          |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| PR1 Core 纯规则与 Vue actions    | `pnpm -F @opentiny/tiny-robot-core test:coverage`、Core `type-check`、Vue `type-check`、相关 Sender Actions CT、入口/无 DOM 验证  |
-| PR2 基础编辑器与 Vue             | Core test/coverage/type-check、Vue type-check、Sender Editor/Keyboard/ModelSync CT、多行粘贴与编辑器 E2E 的 Vue 项目              |
-| PR3 结构化编辑                   | Core test/coverage/type-check、Vue type-check、Mention/Suggestion/Template CT、sender-structured 的 Vue 项目                      |
-| PR4 样式与布局                   | `pnpm -F @opentiny/tiny-robot-styles build && pnpm -F @opentiny/tiny-robot-styles test`、Vue type-check/布局 CT、视觉 Docker 回归 |
-| PR5 React                        | 依赖构建、React type-check/test、React Sender E2E、SSR 和 tarball 隔离                                                            |
-| PR6 Angular                      | 依赖构建、Angular type-check/test、Zoneless、APF strictTemplates、Angular Sender E2E 和 tarball 隔离                              |
-| PR7 附件与注册                   | Core/Styles test、三端附件测试、Sender 提交载荷 E2E、tarball 和发布出口检查                                                       |
-| PR8 语音                         | Core coverage/test、Vue Voice CT、React/Angular speech tests、三端业务 E2E、生命周期与共享 handler 回归                           |
-| PR3+PR4、PR5+PR6、PR7+PR8 集成点 | 先 `pnpm build:multi-framework`，再 `pnpm test:multi-framework`（含 guards、单测、tarballs 和共享 E2E）                           |
+| 变更                             | 必需验证                                                                                                                                                                                |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR1 Core 纯规则与 Vue actions    | `pnpm -F @opentiny/tiny-robot-core test:coverage`、Core `type-check`、Vue `type-check`、相关 Sender Actions CT、入口/无 DOM 验证                                                        |
+| PR2 基础编辑器与 Vue             | Core test/coverage/type-check、Vue type-check、Sender Editor/Keyboard/ModelSync CT、多行粘贴与编辑器 E2E 的 Vue 项目                                                                    |
+| Sender Tiptap 版本维护           | 旧版/升级版依赖解析对照、Core/Vue/CT 类型、生命周期与结构化 Sender CT、应用及共享 E2E、`build:multi-framework`、tarball/安装消费、发布脚本和 Sender 正式视觉。完成后重建 P3+P4 联合候选 |
+| PR3 结构化编辑                   | Core test/coverage/type-check、Vue type-check、Mention/Suggestion/Template CT、sender-structured 的 Vue 项目                                                                            |
+| PR4 样式与布局                   | `pnpm -F @opentiny/tiny-robot-styles build && pnpm -F @opentiny/tiny-robot-styles test`、Vue type-check/布局 CT、视觉 Docker 回归                                                       |
+| PR5 React                        | 依赖构建、React type-check/test、React Sender E2E、SSR 和 tarball 隔离                                                                                                                  |
+| PR6 Angular                      | 依赖构建、Angular type-check/test、Zoneless、APF strictTemplates、Angular Sender E2E 和 tarball 隔离                                                                                    |
+| PR7 附件与注册                   | Core/Styles test、三端附件测试、Sender 提交载荷 E2E、tarball 和发布出口检查                                                                                                             |
+| PR8 语音                         | Core coverage/test、Vue Voice CT、React/Angular speech tests、三端业务 E2E、生命周期与共享 handler 回归                                                                                 |
+| PR3+PR4、PR5+PR6、PR7+PR8 集成点 | 先 `pnpm build:multi-framework`，再 `pnpm test:multi-framework`（含 guards、单测、tarballs 和共享 E2E）                                                                                 |
 
 涉及样式或跨端视图时，必须运行 Styles test 和相关视觉测试。正式视觉基线不得未经维护者审核覆盖，不能通过放宽差异阈值或扩大 mask 使测试通过。没有 Docker 或匹配浏览器环境时，将其记录为未验证项，不宣称完整视觉通过。
 
