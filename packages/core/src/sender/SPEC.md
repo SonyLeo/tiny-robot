@@ -3,8 +3,9 @@ component: Sender
 status: Active
 packages:
   - '@opentiny/tiny-robot-core'
+  - '@opentiny/tiny-robot-styles'
   - '@opentiny/tiny-robot'
-decisions: [DEC-0004, DEC-0006]
+decisions: [DEC-0001, DEC-0004, DEC-0006, DEC-0007]
 ---
 
 # Sender Specification
@@ -26,6 +27,18 @@ decisions: [DEC-0004, DEC-0006]
 ## 3. DOM & ARIA Contract
 
 编辑入口为 contenteditable，并设置 enterkeyhint。默认提交与停止使用无原生按钮语义的点击容器。附件移除为原生按钮。自定义动作由宿主提供名称。
+
+### 共享 CSS
+
+- 独立消费时先加载 `@opentiny/tiny-robot-styles/tokens.css`，再加载 `@opentiny/tiny-robot-styles/sender.css`。前者含全局及组件 token，后者含 Sender token、编辑器、动作和浮层规则。使用全量 `@opentiny/tiny-robot-styles/index.css` 时，它已按 token、组件规则的顺序提供两部分。Vue 的常规入口继续使用 `@opentiny/tiny-robot/dist/style.css`，由 Vue 构建从 Sender 和动作组的同一个共享 CSS 子入口合并规则。
+- 根元素使用 `.tr-sender` 和当前 `.tr-sender--single` / `.tr-sender--multiple`、`.tr-sender--normal` / `.tr-sender--small`。禁用和自动切换分别加 `.is-disabled`、`.is-auto-switching`。提交容器 `.tr-sender-submit-button` 使用 `.is-disabled`、`.is-loading`，停止内容使用 `__cancel`、`__cancel-icon`、`__cancel-text`，仅图标时在 `__cancel` 加 `.icon-only`。
+- `.tr-sender-adaptive-layout` 按可选 `.tr-sender-header`、`.tr-sender-container` 和多行 `.tr-sender-footer` 排列。切换 `.is-single` / `.is-multiple` 时保留 container 内的 `.tr-sender-main` 及编辑视图。main 按可选 `.tr-sender-prefix`、`.tr-sender-content` 排列。单行 `.tr-sender-actions-inline` 与 main 同在 container 中，多行动作位于 footer 的 `.tr-sender-footer-right`，其前可放 `.tr-sender-footer-left`。计数 `.tr-sender-word-counter` 先于 `.tr-default-action-buttons`，超限样式使用其内部的 `.is-over-limit`。默认动作容器中先放 prepend，再放 `.tr-action-buttons-group`，组内按清空、发送或停止排列。
+- 默认编辑视图按 `.tr-sender-editor-wrapper`、`.tr-sender-editor-scroll`、`.tr-sender-editor-content`、`.ProseMirror` 嵌套。适配器在 scroll 节点设置自动高度及滚动。多行 scroll 加 `.is-multiple`，让 `.tr-sender-placeholder` 和 editor-content 占同一网格单元。input-prefix 使用 `.tr-sender-input-prefix`，scroll 加 `.has-input-prefix` 并写入 `--tr-sender-input-prefix-width` 和 `--tr-sender-input-prefix-height`。单行滚动区的最小高度取编辑器行高和前缀高度中的较大值。编辑器内的规则覆盖 Tiptap 生成的段落、占位伪元素和滚动条。首段缩进要求 `.ProseMirror > p:first-child` 的真实父子关系。
+- 编辑器内沿用 `.mention`、`.mention-trigger`、`.suggestion-autocomplete`（含 `.autocomplete-text`、`.tab-hint`）、`.template-block`（含 `__prefix`、`__content`、`__suffix` 和 `.is-empty`）、`.template-select`（含 `__prefix`、`__trigger`、`__text`、`__icon`、`__suffix`）。展开状态 `.is-open` 加在 `.template-select__trigger`，占位状态 `.is-placeholder` 加在 `.template-select__text`。节点和装饰器样式由 `.tr-sender-content .ProseMirror` 限定。单行和多行布局均为默认编辑视图及 `content` 插槽提供同一个 `.tr-sender-content` 容器。插槽可直接挂载 Tiptap 的 `EditorContent` 并使用传入的 `editor`，节点样式由容器提供。
+- 浮层根分别使用 `.mention-list.tr-sender-mention-list`、`.suggestion-list.tr-sender-suggestion-list`、`.template-select__dropdown.tr-sender-template-select-dropdown`。保留既有条目类及状态 `.mention-item.is-selected`、`.suggestion-list__item.highlighted`、`.template-select__option.is-highlighted` / `.is-selected`。Vue Mention、Suggestion 在 `body` 或浮动 Layout 的 `[data-tr-floating-overlay-host]` 绝对定位，层级分别为 1000、2000。浮动 host 是 Layout 浮动表面的直接子节点，承载脱离编辑区滚动裁剪的浮层。Vue TemplateSelect 默认在 `body` 固定定位（层级 1000），有效自定义 `appendTo` 时加 `.is-absolute`。自定义容器决定定位、层叠和裁剪边界。Shadow DOM 宿主需在自身样式树加载 CSS。
+- 全局主题和子树 `data-tr-color-mode` 分别提供亮暗 token，基础别名也在 `data-tr-theme` 上解析。浮层从实际挂载位置继承 token。挂到 `body` 时用页面主题，浮动 host 或自定义挂载点需位于对应主题子树内或自行配置主题属性。保留公开的 `--tr-suggestion-*` 编辑器 token。
+- 浮层按包含内边距的盒子限制宽度，定位时为视口两侧各留 8px。Suggestion 保留 `popupWidth` 配置并受可用宽度限制。定位层可通过 `--tr-sender-popup-available-width` 将范围缩小到实际裁剪边界，包括 TemplateSelect 的自定义挂载点。长选项显示省略号并保留原始选中值。
+- 布局和动作容器自身必须生成参与 flex/grid 布局的盒子。在 Angular 中把类放到实际盒子上，或让额外宿主使用 `display: contents`，例如 editor-content 和 placeholder 要作为 scroll 的直接网格项。共享选择器在适配器边界使用后代关系，首段缩进的 `>` 仅用于 Tiptap 自己生成的段落。布局顺序由 DOM 决定，CSS 无兄弟组合器依赖。
 
 ## 4. Interaction, Keyboard & IME
 

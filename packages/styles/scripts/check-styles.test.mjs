@@ -9,6 +9,18 @@ import {
 } from './check-styles.mjs'
 import { compositeOver, computeContrastRatio, parseCssColor } from './contrast.mjs'
 
+test('Sender preserves editor Suggestion tokens with their public names', () => {
+  const css = ':root { --tr-sender-font-size: 16px; --tr-suggestion-tab-hint-color: #666; }'
+  assert.deepEqual(validateBuiltStylesCss(css, 'sender.css', { componentName: 'sender' }), [])
+  assert.ok(
+    validateBuiltStylesCss(
+      css.replace('--tr-suggestion-tab-hint-color', '--tr-suggestion-popover-color'),
+      'sender.css',
+      { componentName: 'sender' },
+    ).some((violation) => violation.includes('--tr-suggestion-popover-color')),
+  )
+})
+
 test('validateTokensCss passes when :root, light, and dark tokens match (including shared light/dark selectors)', () => {
   const css = `
     :root { --tr-spacing-sm: 8px; }

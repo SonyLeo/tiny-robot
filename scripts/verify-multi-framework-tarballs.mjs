@@ -243,11 +243,27 @@ try {
   assert(fs.existsSync(path.join(unpacked.styles, 'dist/tokens.css')), 'styles dist/tokens.css missing')
   assert(stylesPkg.exports?.['./drag-overlay.css'] === './dist/drag-overlay.css', 'DragOverlay CSS export missing')
   assert(stylesPkg.exports['./attachments.css'] === './dist/attachments.css', 'attachments CSS export missing')
+  assert(stylesPkg.exports['./sender.css'] === './dist/sender.css', 'Sender CSS export missing')
+  assert(stylesPkg.sideEffects?.includes('**/*.css'), 'shared CSS must be retained as a side effect')
   for (const [subpath, target] of Object.entries(stylesPkg.exports ?? {})) {
     if (typeof target === 'string' && !target.includes('*')) {
       assert(fs.existsSync(path.join(unpacked.styles, target)), `styles export "${subpath}" missing (${target})`)
     }
   }
+  const senderCss = fs.readFileSync(path.join(unpacked.styles, stylesPkg.exports['./sender.css']), 'utf8')
+  const tokensCss = fs.readFileSync(path.join(unpacked.styles, stylesPkg.exports['./tokens.css']), 'utf8')
+  const indexCss = fs.readFileSync(path.join(unpacked.styles, stylesPkg.exports['./index.css']), 'utf8')
+  const senderToken = '--tr-sender-font-size: 16px;'
+  const senderRule = '.tr-sender-adaptive-layout .tr-sender-main {'
+  assert(senderCss.includes(senderToken) && senderCss.includes(senderRule), 'Sender CSS must include tokens and rules')
+  assert(
+    tokensCss.includes(senderToken) && !tokensCss.includes(senderRule),
+    'tokens.css must only include Sender tokens',
+  )
+  assert(
+    indexCss.indexOf(senderToken) >= 0 && indexCss.indexOf(senderToken) < indexCss.indexOf(senderRule),
+    'index.css must include Sender tokens before Sender rules',
+  )
   const stylesViolations = runStylesCheck(unpacked.styles)
   assert(
     stylesViolations.length === 0,

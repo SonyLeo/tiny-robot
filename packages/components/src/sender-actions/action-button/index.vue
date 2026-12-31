@@ -82,52 +82,6 @@ const buttonStyle = computed(() => {
   </button>
 </template>
 
-<style lang="less" scoped>
-.tr-action-button {
-  --tr-action-button-size: var(--tr-sender-action-button-size, var(--tr-sender-button-size, 32px));
-  --tr-action-button-padding: var(--tr-sender-action-button-padding, 4px);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tr-action-button-size);
-  height: var(--tr-action-button-size);
-  box-sizing: border-box;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  padding: var(--tr-action-button-padding);
-  transition: background-color 0.2s;
-  color: var(--tr-text-secondary);
-
-  :deep(svg) {
-    width: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
-    height: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
-    font-size: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
-    display: block;
-    flex-shrink: 0;
-  }
-
-  &:hover:not(:disabled) {
-    background-color: var(--tr-sender-button-hover-bg, rgba(0, 0, 0, 0.08));
-  }
-
-  &:active:not(:disabled) {
-    background-color: var(--tr-sender-button-active-bg, rgba(0, 0, 0, 0.12));
-  }
-
-  &.active {
-    background-color: var(--tr-sender-button-active-bg, rgba(0, 0, 0, 0.12));
-    color: var(--tr-text-primary);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-}
-</style>
-
 <style lang="less">
 @import '../styles/tooltip.less';
 

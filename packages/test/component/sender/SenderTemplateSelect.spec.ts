@@ -8,6 +8,43 @@ const dropdown = (page: import('@playwright/test').Page) => page.locator('.templ
 const options = (page: import('@playwright/test').Page) => page.locator('.template-select__option')
 
 test.describe('Sender TemplateSelect', () => {
+  for (const appendTarget of ['body', 'selector'] as const) {
+    test(`narrow viewport constrains a long option in the ${appendTarget} target`, async ({ mount, page }) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const component = await mount(SenderExtensionsFixture, {
+        props: { kind: 'template', templateScenario: 'long-select', appendTarget },
+      })
+      const target = page.getByTestId('selector-target')
+      if (appendTarget === 'selector') {
+        await target.evaluate((element) => {
+          element.style.cssText =
+            'position: absolute; left: 120px; top: 0; width: 240px; height: 700px; overflow: hidden'
+        })
+      }
+
+      await component.getByText('选择模型', { exact: true }).click()
+      const popup = dropdown(page)
+      const option = popup.getByText(/^Long model name /)
+      await expect
+        .poll(() =>
+          popup.evaluate((element) => element.parentElement === document.body || element.parentElement?.dataset.testid),
+        )
+        .toBe(appendTarget === 'body' ? true : 'selector-target')
+      await expect
+        .poll(() =>
+          popup.evaluate((element) => {
+            const { left, right } = element.getBoundingClientRect()
+            return [Math.floor(left), Math.ceil(right)]
+          }),
+        )
+        .toEqual(appendTarget === 'body' ? [8, 367] : [128, 352])
+      await expect(option).toHaveCSS('text-overflow', 'ellipsis')
+      await option.click()
+      await expect(popup).toHaveCount(0)
+      await expect(component.getByTestId('editor-text')).toHaveText('long-model')
+    })
+  }
+
   test('COMPACT-SELECT-TOGGLE opens without submitting and closes via trigger', async ({ mount, page }) => {
     const component = await mount(SenderExtensionsFixture, {
       props: { kind: 'template', templateScenario: 'two-selects' },

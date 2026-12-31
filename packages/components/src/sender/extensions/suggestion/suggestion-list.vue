@@ -110,7 +110,7 @@ watch(
     <div
       v-if="props.show && props.suggestions.length"
       ref="suggestionsListRef"
-      class="suggestion-list"
+      class="suggestion-list tr-sender-suggestion-list"
       :style="props.popupStyle"
     >
       <div
@@ -138,83 +138,3 @@ watch(
     </div>
   </Transition>
 </template>
-
-<style lang="less" scoped>
-.suggestion-list {
-  background: var(--tr-suggestion-bg-color);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px var(--tr-suggestion-box-shadow-color);
-  z-index: 2000;
-  max-height: 200px;
-  overflow-y: auto;
-  padding: 8px;
-
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-    border-radius: 12px;
-    margin: 4px 0;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--tr-suggestion-scrollbar-thumb-color);
-    border-radius: 6px;
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    background-color: var(--tr-suggestion-scrollbar-thumb-hover-color);
-  }
-
-  scrollbar-color: var(--tr-suggestion-scrollbar-thumb-color) transparent;
-
-  &__item {
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    cursor: pointer;
-    font-size: var(--tr-suggestion-item-font-size);
-    gap: 8px;
-
-    &.highlighted {
-      background-color: var(--tr-suggestion-hover-bg-color);
-      border-radius: 4px;
-    }
-  }
-
-  &__icon {
-    font-size: var(--tr-suggestion-item-icon-size);
-    text-align: center;
-    color: var(--tr-suggestion-text-color);
-  }
-
-  &__text {
-    flex-grow: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--tr-suggestion-text-color);
-
-    &--match {
-      font-weight: 600;
-    }
-
-    &--normal {
-      font-weight: 400;
-    }
-  }
-}
-
-.suggestion-slide-up-enter-active,
-.suggestion-slide-up-leave-active {
-  transition: all 0.2s ease;
-}
-
-.suggestion-slide-up-enter-from,
-.suggestion-slide-up-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-</style>

@@ -36,29 +36,3 @@ const state = computed(() =>
     </div>
   </Transition>
 </template>
-
-<style lang="less" scoped>
-.tr-default-action-buttons {
-  display: flex;
-  align-items: center;
-  gap: var(--tr-sender-action-submit-gap, 12px);
-  min-height: var(--tr-sender-button-size-submit);
-
-  .tr-action-buttons-group {
-    display: flex;
-    align-items: center;
-    gap: var(--tr-sender-action-gap, 4px);
-  }
-}
-
-.tr-slide-right-enter-active,
-.tr-slide-right-leave-active {
-  transition: all 0.3s cubic-bezier(0.34, 0.69, 0.1, 1);
-}
-
-.tr-slide-right-enter-from,
-.tr-slide-right-leave-to {
-  opacity: 0;
-  transform: translateX(10px);
-}
-</style>

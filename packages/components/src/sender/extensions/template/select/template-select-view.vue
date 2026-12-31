@@ -2,7 +2,7 @@
 import { Editor } from '@tiptap/core'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom'
+import { computePosition, flip, shift, offset, autoUpdate, size } from '@floating-ui/dom'
 import { IconArrowDown } from '@opentiny/tiny-robot-svgs'
 import { TemplateSelectDropdownPluginKey } from './plugins'
 import type { SelectOption, TemplateOptions } from '../types'
@@ -148,7 +148,17 @@ const updatePosition = () => {
       placement: 'bottom-start',
       // 自定义挂载目标使用 absolute 定位
       strategy: isCustomTeleportTarget.value ? 'absolute' : 'fixed', // 使用 fixed 定位策略，相对于视口
-      middleware: [offset(4), flip(), shift({ padding: 8 })],
+      middleware: [
+        offset(4),
+        flip(),
+        shift({ padding: 8 }),
+        size({
+          padding: 8,
+          apply({ availableWidth, elements }) {
+            elements.floating.style.setProperty('--tr-sender-popup-available-width', `${Math.max(0, availableWidth)}px`)
+          },
+        }),
+      ],
     }).then(({ x, y }) => {
       if (dropdownRef.value) {
         Object.assign(dropdownRef.value.style, {
@@ -264,11 +274,12 @@ onUnmounted(() => {
     </span>
     <span contenteditable="false" class="template-select__suffix">&#8203;</span>
 
+    <!-- 全局样式，用于 Teleport 的下拉菜单 -->
     <Teleport :to="teleportTarget">
       <div
         v-if="showDropdown"
         ref="dropdownRef"
-        class="template-select__dropdown"
+        class="template-select__dropdown tr-sender-template-select-dropdown"
         :class="{ 'is-absolute': isCustomTeleportTarget }"
       >
         <div
@@ -288,124 +299,3 @@ onUnmounted(() => {
     </Teleport>
   </NodeViewWrapper>
 </template>
-
-<style lang="less" scoped>
-.template-select {
-  display: inline;
-  position: relative;
-
-  &__prefix,
-  &__suffix {
-    user-select: none;
-  }
-
-  &__trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 4px;
-    padding: 0 6px;
-    background: var(--tr-sender-template-select-bg);
-    color: var(--tr-sender-template-select-color);
-    border-radius: 6px;
-    font-size: 16px;
-    line-height: 24px;
-    cursor: pointer;
-    user-select: none;
-    transition: background 0.2s;
-
-    &:hover {
-      background: var(--tr-sender-template-select-bg-hover);
-    }
-
-    &.is-open {
-      background: var(--tr-sender-template-select-bg-active);
-    }
-  }
-
-  &__text {
-    white-space: nowrap;
-
-    &.is-placeholder {
-      color: var(--tr-sender-template-select-placeholder-color);
-    }
-  }
-
-  &__icon {
-    font-size: 12px;
-    transition: transform 0.2s;
-
-    .is-open & {
-      transform: rotate(180deg);
-    }
-  }
-}
-</style>
-
-<!-- 全局样式，用于 Teleport 的下拉菜单 -->
-<style lang="less">
-.template-select__dropdown {
-  position: fixed;
-  z-index: 1000;
-  min-width: 160px;
-  max-height: 320px;
-  overflow-y: auto;
-  background: var(--tr-sender-template-select-dropdown-bg);
-  border-radius: 12px;
-  box-shadow: var(--tr-sender-template-select-dropdown-shadow);
-  padding: 6px;
-
-  &.is-absolute {
-    position: absolute;
-  }
-
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-    margin: 6px 0;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--tr-sender-template-select-scrollbar-thumb);
-    border-radius: 4px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-
-    &:hover {
-      background: var(--tr-sender-template-select-scrollbar-thumb-hover);
-      background-clip: padding-box;
-    }
-  }
-}
-
-.template-select__option {
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--tr-sender-template-select-text-primary);
-  cursor: pointer;
-  transition: background 0.15s ease;
-  user-select: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  &:hover {
-    background: var(--tr-sender-template-select-option-hover-bg);
-  }
-
-  &.is-highlighted {
-    background: var(--tr-sender-template-select-option-selected-bg);
-  }
-
-  &.is-selected {
-    color: var(--tr-sender-template-select-color);
-    font-weight: 600;
-  }
-}
-</style>

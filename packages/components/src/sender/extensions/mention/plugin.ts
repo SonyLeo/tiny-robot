@@ -12,7 +12,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom'
+import { computePosition, flip, shift, offset, autoUpdate, size } from '@floating-ui/dom'
 import { VueRenderer } from '@tiptap/vue-3'
 import type { Editor } from '@tiptap/core'
 import { isRef } from 'vue'
@@ -78,7 +78,20 @@ export function createSuggestionPlugin(options: PluginOptions): Plugin {
     cleanup = autoUpdate(referenceElement, popup, () => {
       computePosition(referenceElement, popup!, {
         placement: 'bottom-start',
-        middleware: [offset(8), flip(), shift({ padding: 8 })],
+        middleware: [
+          offset(8),
+          flip(),
+          shift({ padding: 8 }),
+          size({
+            padding: 8,
+            apply({ availableWidth, elements }) {
+              elements.floating.style.setProperty(
+                '--tr-sender-popup-available-width',
+                `${Math.max(0, availableWidth)}px`,
+              )
+            },
+          }),
+        ],
       }).then((result: { x: number; y: number }) => {
         if (!popup) return
 

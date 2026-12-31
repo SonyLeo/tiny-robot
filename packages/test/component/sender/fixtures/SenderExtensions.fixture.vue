@@ -23,6 +23,7 @@ type TemplateScenario =
   | 'multiple'
   | 'only-block'
   | 'two-selects'
+  | 'long-select'
 
 interface Props {
   kind: ExtensionKind
@@ -188,6 +189,15 @@ function resolveTemplateItems(scenario: TemplateScenario): TemplateItem[] {
       ]
     case 'only-block':
       return [{ type: 'block', content: 'a' }]
+    case 'long-select':
+      return [
+        {
+          type: 'select',
+          content: '',
+          placeholder: '选择模型',
+          options: [{ label: 'Long model name '.repeat(12).trim(), value: 'long-model' }],
+        },
+      ]
     case 'two-selects':
       return [
         { type: 'text', content: '模型 ' },

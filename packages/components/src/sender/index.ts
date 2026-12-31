@@ -9,7 +9,6 @@
 import type { App } from 'vue'
 import SenderComponent from './index.vue'
 import { Mention, Suggestion, Template, mention, suggestion, template } from './extensions'
-import './index.less'
 
 // 设置组件名称
 SenderComponent.name = 'TrSender'

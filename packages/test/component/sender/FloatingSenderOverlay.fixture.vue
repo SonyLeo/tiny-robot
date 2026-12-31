@@ -2,15 +2,16 @@
 import { computed, ref, shallowRef } from 'vue'
 import { Layout, Sender, type LayoutFloatingState, type LayoutProps, type LayoutMode } from '@opentiny/tiny-robot'
 
-const props = withDefaults(defineProps<{ type: 'mention' | 'suggestion'; mode?: LayoutMode; nested?: boolean }>(), {
-  mode: 'floating',
-})
+const props = withDefaults(
+  defineProps<{ type: 'mention' | 'suggestion'; mode?: LayoutMode; nested?: boolean; mentionLabel?: string }>(),
+  { mode: 'floating', mentionLabel: 'Alice' },
+)
 
 const mode = ref(props.mode)
 const content = shallowRef('')
 const extensions =
   props.type === 'mention'
-    ? [Sender.mention([{ id: 'alice', label: 'Alice', value: 'alice' }])]
+    ? [Sender.mention([{ id: 'alice', label: props.mentionLabel, value: 'alice' }])]
     : [Sender.suggestion([{ content: 'ECS' }])]
 const floatingState: LayoutFloatingState = {
   placement: 'center',
@@ -34,10 +35,10 @@ function toggleMode() {
     <template #main>
       <Layout v-if="props.nested" mode="normal">
         <template #main>
-          <Sender v-model="content" :extensions="extensions" />
+          <Sender v-model="content" data-testid="sender-editor" :extensions="extensions" />
         </template>
       </Layout>
-      <Sender v-else v-model="content" :extensions="extensions" />
+      <Sender v-else v-model="content" data-testid="sender-editor" :extensions="extensions" />
     </template>
   </Layout>
   <output data-testid="content">{{ content }}</output>

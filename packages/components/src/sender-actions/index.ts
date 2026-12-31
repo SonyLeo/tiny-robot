@@ -10,6 +10,8 @@
  * - WordCounter: 字数统计
  * - DefaultActionButtons: 默认按钮组合
  */
+import '@opentiny/tiny-robot-styles/sender.css'
+
 export { default as ActionButton } from './action-button/index.vue'
 export { default as SubmitButton } from './submit-button/index.vue'
 export { default as ClearButton } from './clear-button/index.vue'

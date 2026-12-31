@@ -7,7 +7,6 @@ import { watch, isRef, type WatchStopHandle } from 'vue'
 import { createSuggestionPlugin, SuggestionPluginKey } from './plugin'
 import type { SuggestionOptions } from './types'
 import { EXTENSION_NAMES } from '../constants'
-import './index.less'
 
 /**
  * Suggestion 扩展定义

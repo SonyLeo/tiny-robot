@@ -9,7 +9,7 @@ import type { Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { VueRenderer } from '@tiptap/vue-3'
-import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom'
+import { computePosition, flip, shift, offset, autoUpdate, size } from '@floating-ui/dom'
 import type { Editor } from '@tiptap/core'
 import { mountSenderPopup, observeLayoutMode } from '../../../shared/overlayHost'
 import SuggestionList from './suggestion-list.vue'
@@ -168,8 +168,11 @@ export function createSuggestionPlugin(options: PluginOptions): Plugin {
       return '400px' // 默认值
     }
 
+    popup.style.position = 'absolute'
+
     // 设置自动更新
     cleanup = autoUpdate(referenceElement, popup, () => {
+      // 设置定位和宽度样式
       computePosition(referenceElement, popup, {
         placement: 'top-start',
         middleware: [
@@ -178,14 +181,18 @@ export function createSuggestionPlugin(options: PluginOptions): Plugin {
             fallbackPlacements: ['bottom-start', 'top-start'],
           }),
           shift({ padding: 8 }),
+          size({
+            padding: 8,
+            apply({ availableWidth }) {
+              popup.style.width = calculatePopupWidth() // 基于输入框宽度计算
+              popup.style.setProperty('--tr-sender-popup-available-width', `${Math.max(0, availableWidth)}px`)
+            },
+          }),
         ],
       }).then(({ x, y }) => {
-        // 设置定位和宽度样式
-        popup.style.position = 'absolute'
         popup.style.left = `${x}px`
         popup.style.top = `${y}px`
         popup.style.zIndex = '2000'
-        popup.style.width = calculatePopupWidth() // 基于输入框宽度计算
       })
     })
   }
@@ -440,7 +447,7 @@ export function createSuggestionPlugin(options: PluginOptions): Plugin {
                   suggestions: state.filteredSuggestions,
                   popupStyle: {
                     // 宽度在 computePosition 回调中动态设置，这里只设置 maxWidth
-                    maxWidth: '100%',
+                    maxWidth: 'var(--tr-sender-popup-max-width, 100%)',
                   },
                   activeKeyboardIndex: state.selectedIndex,
                   activeMouseIndex: -1,
@@ -474,7 +481,7 @@ export function createSuggestionPlugin(options: PluginOptions): Plugin {
                 suggestions: state.filteredSuggestions,
                 popupStyle: {
                   // 宽度在 computePosition 回调中动态设置，这里只设置 maxWidth
-                  maxWidth: '100%',
+                  maxWidth: 'var(--tr-sender-popup-max-width, 100%)',
                 },
                 activeKeyboardIndex: state.selectedIndex,
                 inputValue: state.query,

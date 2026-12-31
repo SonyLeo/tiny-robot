@@ -12,7 +12,6 @@ import { createSuggestionPlugin, MentionPluginKey } from './plugin'
 import { EXTENSION_NAMES } from '../constants'
 import type { MentionOptions } from './types'
 import { mentionCommands } from './commands'
-import './index.less'
 
 /**
  * Mention 扩展定义

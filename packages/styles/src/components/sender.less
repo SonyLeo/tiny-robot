@@ -1,0 +1,866 @@
+/**
+ * Sender 组件样式
+ * 共享 CSS 变量统一在 src/styles/components/sender.less 中定义
+ * Sender 动作区的局部布局变量收口在当前文件
+ */
+// 迁移后的共享 token 见 ../tokens/sender-vars.less。
+
+// 编辑器内容区域样式优化
+.tr-sender .tr-sender-editor-content {
+  .ProseMirror {
+    transition: height 0.2s ease;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 4px;
+
+      &:hover {
+        background: rgba(0, 0, 0, 0.3);
+      }
+    }
+  }
+}
+
+.tr-sender {
+  --tr-sender-action-button-size: var(--tr-sender-button-size, 32px);
+  --tr-sender-action-button-padding: 4px;
+  --tr-sender-action-gap: 4px;
+  --tr-sender-action-submit-gap: 12px;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background-color: var(--tr-sender-bg-color);
+  border-radius: var(--tr-sender-border-radius);
+  box-shadow: var(--tr-sender-box-shadow);
+  transition: box-shadow var(--tr-sender-transition-duration);
+
+  // 禁用状态样式
+  &.is-disabled {
+    background-color: var(--tr-sender-bg-color-disabled);
+    cursor: not-allowed;
+    box-shadow: none;
+
+    .ProseMirror {
+      cursor: not-allowed;
+      pointer-events: none;
+      -webkit-text-fill-color: var(--tr-sender-text-color-disabled);
+      color: var(--tr-sender-text-color-disabled);
+      opacity: 1;
+
+      &.is-empty::before {
+        -webkit-text-fill-color: var(--tr-sender-placeholder-color-disabled);
+        color: var(--tr-sender-placeholder-color-disabled);
+        opacity: 1;
+      }
+    }
+  }
+
+  // 自动切换模式时的过渡动画
+  &.is-auto-switching {
+    .ProseMirror {
+      transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+  }
+}
+
+// 紧凑尺寸 - size="small"
+.tr-sender--small {
+  --tr-sender-font-size: var(--tr-sender-font-size-small);
+  --tr-sender-line-height: var(--tr-sender-line-height-small);
+  --tr-sender-border-radius: var(--tr-sender-border-radius-small);
+  --tr-sender-padding: var(--tr-sender-padding-small);
+  --tr-sender-footer-gap: var(--tr-sender-footer-gap-small);
+  --tr-sender-header-padding: var(--tr-sender-header-padding-small);
+  --tr-sender-multi-main-padding: var(--tr-sender-multi-main-padding-small);
+  --tr-sender-footer-padding: var(--tr-sender-footer-padding-small);
+  --tr-sender-button-size: var(--tr-sender-button-size-small);
+  --tr-sender-button-size-submit: var(--tr-sender-button-size-submit-small);
+  --tr-sender-prefix-padding-right: var(--tr-sender-prefix-padding-right-small);
+  --tr-sender-actions-padding-right: var(--tr-sender-actions-padding-right-small);
+  --tr-sender-action-button-padding: 3px;
+  --tr-sender-action-submit-gap: 10px;
+}
+
+.tr-sender-adaptive-layout .tr-sender-header {
+  position: relative;
+  padding: var(--tr-sender-header-padding);
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: var(--tr-sender-header-divider-inset);
+    right: var(--tr-sender-header-divider-inset);
+    height: 0;
+    border-bottom: var(--tr-sender-header-border-bottom, none);
+  }
+}
+
+.tr-sender-adaptive-layout {
+  .tr-sender-container {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .tr-sender-main {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    padding: var(--tr-sender-padding);
+  }
+
+  .tr-sender-prefix {
+    flex-shrink: 0;
+    padding-right: var(--tr-sender-prefix-padding-right);
+  }
+
+  .tr-sender-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+
+    .ProseMirror {
+      width: 100%;
+    }
+  }
+
+  &.is-single .tr-sender-content {
+    .ProseMirror {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .tr-sender-actions-inline {
+    display: flex;
+    gap: var(--tr-sender-gap);
+    align-items: center;
+    flex-shrink: 0;
+    padding-right: var(--tr-sender-actions-padding-right);
+  }
+}
+
+.tr-sender-editor-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+// 滚动容器：高度和滚动由 useAutoSize 控制
+.tr-sender-editor-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-y: hidden; // 默认隐藏，由 JS 控制
+
+  // 滚动条样式
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 3px;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.25);
+    }
+  }
+
+  &.has-input-prefix {
+    .ProseMirror > p:first-child {
+      text-indent: calc(var(--tr-sender-input-prefix-width, 0px) + var(--tr-sender-gap, 8px));
+    }
+
+    .tr-sender-placeholder {
+      text-indent: calc(var(--tr-sender-input-prefix-width, 0px) + var(--tr-sender-gap, 8px));
+    }
+  }
+
+  &.is-multiple {
+    display: grid;
+
+    .tr-sender-placeholder,
+    .tr-sender-editor-content {
+      grid-area: 1 / 1;
+    }
+
+    .tr-sender-editor-content,
+    .ProseMirror,
+    .ProseMirror p.is-editor-empty:first-child {
+      min-height: 100%;
+    }
+
+    .ProseMirror p.is-editor-empty:first-child::before {
+      display: none;
+    }
+  }
+}
+
+.tr-sender-input-prefix {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: var(--tr-sender-line-height, 26px);
+  line-height: var(--tr-sender-line-height, 26px);
+  white-space: nowrap;
+}
+
+.tr-sender-editor-scroll.has-input-prefix:not(.is-multiple) {
+  min-height: max(var(--tr-sender-line-height, 26px), var(--tr-sender-input-prefix-height, 0px));
+}
+
+.tr-sender-placeholder {
+  min-width: 0;
+  color: var(--tr-sender-placeholder-color);
+  line-height: var(--tr-sender-line-height, 26px);
+  font-size: var(--tr-sender-font-size, 16px);
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.tr-sender-editor-content {
+  flex: 1;
+  min-width: 0;
+
+  .ProseMirror {
+    outline: none;
+    line-height: var(--tr-sender-line-height, 26px);
+    font-size: var(--tr-sender-font-size, 16px);
+    color: var(--tr-sender-text-color);
+    white-space: pre-wrap; // ProseMirror 推荐使用 pre-wrap
+    min-height: var(--tr-sender-line-height, 26px);
+
+    p.is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      float: left;
+      color: var(--tr-sender-placeholder-color);
+      pointer-events: none;
+      height: 0;
+    }
+
+    p {
+      margin: 0;
+      line-height: var(--tr-sender-line-height, 26px);
+    }
+  }
+}
+
+// 多行布局的最小行高覆盖滚动区默认的 100%，与 Vue 原有样式顺序一致。
+.tr-sender-adaptive-layout.is-multiple {
+  .tr-sender-container {
+    display: block;
+  }
+
+  .tr-sender-main {
+    align-items: flex-start;
+    padding: var(--tr-sender-multi-main-padding);
+  }
+
+  .tr-sender-content {
+    align-items: flex-start;
+    padding-left: 0;
+
+    .ProseMirror {
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: var(--tr-sender-line-height, 26px);
+    }
+  }
+}
+
+.tr-sender-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--tr-sender-footer-padding);
+  gap: var(--tr-sender-footer-gap);
+
+  &-left {
+    display: flex;
+    align-items: center;
+    gap: var(--tr-sender-gap);
+  }
+
+  &-right {
+    display: flex;
+    align-items: center;
+    gap: var(--tr-sender-gap);
+    margin-left: auto;
+  }
+}
+
+.tr-action-button {
+  --tr-action-button-size: var(--tr-sender-action-button-size, var(--tr-sender-button-size, 32px));
+  --tr-action-button-padding: var(--tr-sender-action-button-padding, 4px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tr-action-button-size);
+  height: var(--tr-action-button-size);
+  box-sizing: border-box;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  padding: var(--tr-action-button-padding);
+  transition: background-color 0.2s;
+  color: var(--tr-text-secondary);
+
+  svg {
+    width: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
+    height: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
+    font-size: calc(var(--tr-action-button-size) - (var(--tr-action-button-padding) * 2));
+    display: block;
+    flex-shrink: 0;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--tr-sender-button-hover-bg, rgba(0, 0, 0, 0.08));
+  }
+
+  &:active:not(:disabled) {
+    background-color: var(--tr-sender-button-active-bg, rgba(0, 0, 0, 0.12));
+  }
+
+  &.active {
+    background-color: var(--tr-sender-button-active-bg, rgba(0, 0, 0, 0.12));
+    color: var(--tr-text-primary);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.tr-sender-submit-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+
+  &__icon {
+    font-size: var(--tr-sender-button-size-submit, 36px);
+    color: var(--tr-color-primary, #1476ff);
+    border-radius: 50%;
+    transition: color 0.2s;
+  }
+
+  &:not(.is-disabled):not(.is-loading):hover &__icon {
+    color: #126deb;
+  }
+
+  &.is-disabled &__icon {
+    color: var(--tr-text-disabled, #c0c4cc);
+    color: color-mix(in srgb, var(--tr-color-primary) 35%, var(--tr-container-bg-default));
+    cursor: not-allowed;
+  }
+
+  &__cancel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 36px;
+    padding: 4px 12px 4px 6px;
+    background-color: rgba(20, 118, 255, 0.06);
+    border-radius: 99px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+
+    &:hover {
+      background-color: rgba(20, 118, 255, 0.1);
+    }
+
+    &.icon-only {
+      background-color: transparent;
+      padding: 0;
+      height: auto;
+    }
+  }
+
+  &__cancel-icon {
+    font-size: 24px;
+    color: var(--tr-color-primary, #1476ff);
+  }
+
+  &__cancel-text {
+    font-size: 14px;
+    color: var(--tr-color-primary, #1476ff);
+    line-height: 24px;
+    height: 24px;
+  }
+}
+
+.tr-default-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--tr-sender-action-submit-gap, 12px);
+  min-height: var(--tr-sender-button-size-submit);
+
+  .tr-action-buttons-group {
+    display: flex;
+    align-items: center;
+    gap: var(--tr-sender-action-gap, 4px);
+  }
+}
+
+.tr-default-action-buttons.tr-slide-right-enter-active,
+.tr-default-action-buttons.tr-slide-right-leave-active {
+  transition: all 0.3s cubic-bezier(0.34, 0.69, 0.1, 1);
+}
+
+.tr-default-action-buttons.tr-slide-right-enter-from,
+.tr-default-action-buttons.tr-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.tr-sender-word-counter {
+  font-size: calc(var(--tr-sender-font-size, 16px) - 2px);
+  font-weight: 400;
+  line-height: var(--tr-sender-line-height, 26px);
+  color: var(--tr-sender-word-limit-color, #808080);
+  white-space: nowrap;
+
+  .is-over-limit {
+    color: var(--tr-sender-word-limit-error-color, #f23030);
+  }
+}
+
+.tr-sender-content .ProseMirror {
+  /**
+   * SkillMention 样式
+   * CSS 变量统一在 src/styles/variables.css 中定义
+   */
+
+  /* ==================== 全局样式 ==================== */
+
+  /* Mention 触发区域高亮 */
+  .mention-trigger {
+    background: var(--tr-sender-mention-trigger-bg);
+    border-radius: 2px;
+  }
+
+  .mention {
+    display: inline;
+    color: var(--tr-sender-mention-color);
+    background: var(--tr-sender-mention-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background 0.2s;
+
+    &:hover {
+      background: var(--tr-sender-mention-hover-bg);
+    }
+  }
+
+  /**
+   * Suggestion 插件样式
+   *
+   * 包含建议列表和自动补全提示的样式
+   * CSS 变量统一在 src/styles/variables.css 中定义
+   */
+
+  /**
+   * 自动补全提示
+   *
+   * 通过 Decoration.widget 插入到文档中
+   */
+  .suggestion-autocomplete {
+    display: inline-block;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+    color: var(--tr-suggestion-autocomplete-color);
+    white-space: nowrap;
+
+    /**
+     * 补全文本
+     *
+     * 灰色显示，表示待输入内容
+     */
+    .autocomplete-text {
+      color: inherit;
+    }
+
+    /**
+     * Tab 按键提示
+     *
+     * 虚线边框，提示用户可按 Tab 应用补全
+     */
+    .tab-hint {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 4px 6px;
+      border: 1px dashed var(--tr-suggestion-tab-hint-border);
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1;
+      color: var(--tr-suggestion-tab-hint-color);
+      background: var(--tr-suggestion-tab-hint-bg);
+      vertical-align: baseline;
+    }
+  }
+
+  .template-block {
+    display: inline;
+    color: var(--tr-sender-template-color);
+    background: var(--tr-sender-template-bg);
+    padding: var(--tr-sender-template-padding);
+    margin: var(--tr-sender-template-margin);
+    border-radius: var(--tr-sender-template-border-radius);
+    cursor: text;
+    white-space: pre-wrap;
+    word-break: break-all;
+    word-wrap: break-word;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+    box-decoration-break: clone;
+    vertical-align: baseline;
+
+    &__prefix,
+    &__suffix {
+      vertical-align: top;
+      font-size: 0px;
+      user-select: none;
+    }
+
+    /* 空内容时使用 inline-block，确保最小宽度生效 */
+    &.is-empty {
+      display: inline-block;
+      min-width: var(--tr-sender-template-min-width);
+      line-height: 1.1em;
+    }
+
+    &__content {
+      outline: none;
+      display: inline;
+      white-space: pre-wrap;
+      word-break: break-all;
+      word-wrap: break-word;
+    }
+  }
+
+  .template-select {
+    display: inline;
+    position: relative;
+
+    &__prefix,
+    &__suffix {
+      user-select: none;
+    }
+
+    &__trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 4px;
+      padding: 0 6px;
+      background: var(--tr-sender-template-select-bg);
+      color: var(--tr-sender-template-select-color);
+      border-radius: 6px;
+      font-size: 16px;
+      line-height: 24px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s;
+
+      &:hover {
+        background: var(--tr-sender-template-select-bg-hover);
+      }
+
+      &.is-open {
+        background: var(--tr-sender-template-select-bg-active);
+      }
+    }
+
+    &__text {
+      white-space: nowrap;
+
+      &.is-placeholder {
+        color: var(--tr-sender-template-select-placeholder-color);
+      }
+    }
+
+    &__icon {
+      font-size: 12px;
+      transition: transform 0.2s;
+    }
+  }
+
+  .template-select__trigger.is-open .template-select__icon {
+    transform: rotate(180deg);
+  }
+}
+
+// 浮层可能挂载在 body 或自定义容器，独立以浮层根节点限定作用域。
+.tr-sender-mention-list,
+.tr-sender-suggestion-list,
+.tr-sender-template-select-dropdown {
+  --tr-sender-popup-max-width: max(0px, min(calc(100dvw - 16px), var(--tr-sender-popup-available-width, 100dvw)));
+  box-sizing: border-box;
+  max-width: var(--tr-sender-popup-max-width);
+}
+
+.tr-sender-mention-list {
+  background: var(--tr-sender-mention-list-bg);
+  border-radius: 12px;
+  box-shadow: var(--tr-sender-mention-list-shadow);
+  padding: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  max-width: min(320px, var(--tr-sender-popup-max-width));
+
+  // 滚动条样式
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--tr-sender-mention-scrollbar-thumb);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+
+    &:hover {
+      background: var(--tr-sender-mention-scrollbar-thumb-hover);
+      background-clip: padding-box;
+    }
+  }
+
+  .mention-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    user-select: none;
+
+    // Button reset
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+
+    &:hover {
+      background: var(--tr-sender-mention-item-hover-bg);
+    }
+
+    &.is-selected {
+      background: var(--tr-sender-mention-item-selected-bg);
+    }
+  }
+
+  .mention-icon {
+    font-size: 22px;
+    line-height: 1;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mention-label {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--tr-sender-mention-text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+
+  .mention-empty {
+    padding: 20px 12px;
+    text-align: center;
+    color: var(--tr-sender-mention-text-tertiary);
+    font-size: 14px;
+  }
+}
+
+.tr-sender-suggestion-list {
+  background: var(--tr-suggestion-bg-color);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px var(--tr-suggestion-box-shadow-color);
+  z-index: 2000;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 12px;
+    margin: 4px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--tr-suggestion-scrollbar-thumb-color);
+    border-radius: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--tr-suggestion-scrollbar-thumb-hover-color);
+  }
+
+  scrollbar-color: var(--tr-suggestion-scrollbar-thumb-color) transparent;
+
+  .suggestion-list__item {
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: var(--tr-suggestion-item-font-size);
+    gap: 8px;
+
+    &.highlighted {
+      background-color: var(--tr-suggestion-hover-bg-color);
+      border-radius: 4px;
+    }
+  }
+
+  .suggestion-list__icon {
+    font-size: var(--tr-suggestion-item-icon-size);
+    text-align: center;
+    color: var(--tr-suggestion-text-color);
+  }
+
+  .suggestion-list__text {
+    flex-grow: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--tr-suggestion-text-color);
+
+    &--match {
+      font-weight: 600;
+    }
+
+    &--normal {
+      font-weight: 400;
+    }
+  }
+}
+
+.tr-sender-suggestion-list.suggestion-slide-up-enter-active,
+.tr-sender-suggestion-list.suggestion-slide-up-leave-active {
+  transition: all 0.2s ease;
+}
+
+.tr-sender-suggestion-list.suggestion-slide-up-enter-from,
+.tr-sender-suggestion-list.suggestion-slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.tr-sender-template-select-dropdown {
+  position: fixed;
+  z-index: 1000;
+  min-width: min(160px, var(--tr-sender-popup-max-width));
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--tr-sender-template-select-dropdown-bg);
+  border-radius: 12px;
+  box-shadow: var(--tr-sender-template-select-dropdown-shadow);
+  padding: 6px;
+
+  &.is-absolute {
+    position: absolute;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--tr-sender-template-select-scrollbar-thumb);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+
+    &:hover {
+      background: var(--tr-sender-template-select-scrollbar-thumb-hover);
+      background-clip: padding-box;
+    }
+  }
+
+  .template-select__option {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--tr-sender-template-select-text-primary);
+    cursor: pointer;
+    transition: background 0.15s ease;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+      background: var(--tr-sender-template-select-option-hover-bg);
+    }
+
+    &.is-highlighted {
+      background: var(--tr-sender-template-select-option-selected-bg);
+    }
+
+    &.is-selected {
+      color: var(--tr-sender-template-select-color);
+      font-weight: 600;
+    }
+  }
+}

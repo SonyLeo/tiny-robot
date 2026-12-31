@@ -79,6 +79,7 @@ export const CRITICAL_CONTRAST_CONTRACTS = [
   { fg: '--tr-suggestion-text-color', bg: '--tr-suggestion-bg-color', minRatio: 4.5 },
   { fg: '--tr-suggestion-pill-button-color', bg: '--tr-suggestion-pill-button-bg-color', minRatio: 4.5 },
   { fg: '--tr-suggestion-popover-color', bg: '--tr-suggestion-popover-bg-color', minRatio: 4.5 },
+  { fg: '--tr-sender-text-color', bg: '--tr-sender-bg-color', minRatio: 4.5 },
   { fg: '--tr-anchor-item-color', bg: '--tr-anchor-bg', minRatio: 4.5 },
   { fg: '--tr-anchor-tooltip-color', bg: '--tr-anchor-tooltip-bg', minRatio: 4.5 },
   { fg: '--tr-sender-mention-text-primary', bg: '--tr-sender-mention-list-bg', minRatio: 4.5 },
@@ -98,6 +99,8 @@ export const CRITICAL_CONTRAST_CONTRACTS = [
   // without altering existing brand colors before designer sign-off.
   { fg: '--tr-text-tertiary', bg: '--tr-container-bg-default', minRatio: 3.0 },
   { fg: '--tr-attachments-meta-color', bg: '--tr-attachments-card-bg', minRatio: 3.0 },
+  { fg: '--tr-sender-placeholder-color', bg: '--tr-sender-bg-color', minRatio: 3.0 },
+  { fg: '--tr-sender-word-limit-color', bg: '--tr-sender-bg-color', minRatio: 3.0 },
   { fg: '--tr-text-link', bg: '--tr-container-bg-default', minRatio: 3.0 },
   { fg: '--tr-color-primary', bg: '--tr-container-bg-default', minRatio: 3.0 },
   { fg: '--tr-color-primary', bg: '--tr-color-primary-light', minRatio: 3.0 },
@@ -467,6 +470,9 @@ function isScopedSelector(selector) {
 function collectRuleViolations(rules, fileLabel, violations, options = {}) {
   const { componentName } = options
   const allowedComponentPrefix = componentName ? `--tr-${componentName}-` : null
+  // Sender's Suggestion extension exposes these token names to existing consumers.
+  const legacySenderTokens =
+    /^--tr-suggestion-(?:(?:bg|box-shadow|text|hover-bg|scrollbar-thumb(?:-hover)?|autocomplete)-color|item-(?:icon|font)-size|tab-hint-(?:bg|border|color))$/
 
   for (const { header, body } of rules) {
     if (header.startsWith('@keyframes') || header.startsWith('@-webkit-keyframes')) {
@@ -487,7 +493,8 @@ function collectRuleViolations(rules, fileLabel, violations, options = {}) {
         for (const { prop } of declarations) {
           if (!prop) continue
           if (prop.startsWith('--tr-')) {
-            if (allowedComponentPrefix && !prop.startsWith(allowedComponentPrefix)) {
+            const isLegacySenderToken = componentName === 'sender' && legacySenderTokens.test(prop)
+            if (allowedComponentPrefix && !prop.startsWith(allowedComponentPrefix) && !isLegacySenderToken) {
               violations.push(
                 `${fileLabel}: component stylesheet ${selector} must only declare "${allowedComponentPrefix}*" tokens, found "${prop}"`,
               )

@@ -1,6 +1,77 @@
 import { expect, test } from '@playwright/experimental-ct-vue'
 import SenderSlotsFixture from './fixtures/SenderSlots.fixture.vue'
 
+for (const mode of ['single', 'multiple'] as const) {
+  for (const defaultContent of [true, false]) {
+    test(`SLOT-08 styles structured content in ${mode} mode with the ${defaultContent ? 'default view' : 'content slot'}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const component = await mount(SenderSlotsFixture, { props: { mode, defaultContent, structured: true } })
+      const editor = component.getByTestId('sender-root').locator('[contenteditable="true"][enterkeyhint]')
+      const external = component.getByTestId('external-editor')
+      const style = expect.configure({ soft: true, timeout: 1000 })
+
+      for (const theme of ['light', 'dark'] as const) {
+        const dark = theme === 'dark'
+        if (dark) await component.getByRole('button', { name: 'Toggle theme' }).click()
+        await expect(component).toHaveAttribute('data-tr-color-mode', theme)
+        await component.getByRole('button', { name: 'Insert template' }).click()
+        const block = editor.getByTestId('sender-template-field')
+        const trigger = editor.getByText('Choose model', { exact: true }).locator('..')
+        const boundaries = block.locator('span[contenteditable="false"]')
+        await style(block).toHaveCSS('display', 'inline-block')
+        expect.soft(await block.evaluate((node) => node.getBoundingClientRect().width)).toBe(32)
+        await style(boundaries.first()).toHaveCSS('font-size', '0px')
+        await style(boundaries.last()).toHaveCSS('font-size', '0px')
+        await style(trigger).toHaveCSS('display', 'inline-flex')
+        await style(trigger).toHaveCSS('color', dark ? 'rgb(82, 145, 255)' : 'rgb(20, 118, 255)')
+        await expect(external.getByTestId('sender-template-field')).toHaveCSS('display', 'inline')
+        await expect(external.getByText('Choose model', { exact: true }).locator('..')).toHaveCSS('display', 'inline')
+
+        await trigger.click()
+        await style(trigger).toHaveCSS(
+          'background-color',
+          dark ? 'rgba(82, 145, 255, 0.25)' : 'rgba(20, 118, 255, 0.2)',
+        )
+        const option = page.getByText('GPT', { exact: true })
+        await expect(option).toBeInViewport()
+        await expect(option.locator('..')).toHaveCSS('position', 'fixed')
+        await option.click()
+        await expect(editor.getByText('GPT', { exact: true })).toBeVisible()
+
+        await component.getByRole('button', { name: 'Clear editor' }).click()
+        await editor.pressSequentially('@')
+        await style(editor.getByText('@', { exact: true })).toHaveCSS(
+          'background-color',
+          dark ? 'rgba(82, 145, 255, 0.1)' : 'rgba(20, 118, 255, 0.05)',
+        )
+        const mentionOption = page.getByText('Alice', { exact: true })
+        await expect(mentionOption).toBeInViewport()
+        await editor.press('Enter')
+        await expect(mentionOption).toHaveCount(0)
+        const mention = editor.getByText('@Alice', { exact: true })
+        await style(mention).toHaveCSS('padding', '2px 6px')
+        await style(mention).toHaveCSS(
+          'background-color',
+          dark ? 'rgba(82, 145, 255, 0.15)' : 'rgba(20, 118, 255, 0.1)',
+        )
+
+        await component.getByRole('button', { name: 'Clear editor' }).click()
+        await editor.pressSequentially('EC')
+        const completion = editor.getByText('S', { exact: true })
+        const tabHint = editor.getByText('TAB', { exact: true })
+        await style(completion).toHaveCSS('color', dark ? 'rgb(128, 128, 128)' : 'rgb(153, 153, 153)')
+        await style(tabHint).toHaveCSS('border-top-style', 'dashed')
+        await editor.press('Tab')
+        await expect(editor).toHaveText('ECS')
+        await expect(page.getByText('ECS', { exact: true })).toHaveCount(1)
+      }
+    })
+  }
+}
+
 test.describe('Sender public slots', () => {
   test('SLOT-01 renders header and prefix in single mode', async ({ mount }) => {
     const component = await mount(SenderSlotsFixture, { props: { mode: 'single' } })
