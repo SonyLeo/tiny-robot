@@ -21,18 +21,18 @@
 
 ### 阶段总表
 
-| 阶段        | 状态                                           | 分支或交付                                                                                       | 下一门槛                                      |
-| ----------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| 阶段 0      | 集成参考已整理，联合验证有缺项                 | refactor/sender-core-state                                                                       | 按各阶段重新拆分与验收                        |
-| P1          | 独立验收通过，已合入上游                       | refactor/sender-p1-core-rules，[PR #642](https://github.com/opentiny/tiny-robot/pull/642)        | P2 基线已同步                                 |
-| P2          | 已 squash 合入 `7330958f1`                     | refactor/sender-p2-editor-core，[PR #644](https://github.com/opentiny/tiny-robot/pull/644)       | P3、P4 均已包含 P2                            |
-| P3          | 已获批准，尚未合入                             | refactor/sender-p3-structured-editor，[PR #647](https://github.com/opentiny/tiny-robot/pull/647) | 复核最新修复，重新独立与联合验收              |
-| P4          | 统一布局候选未提交，尚无 PR                    | refactor/sender-p4-adaptive-layout                                                               | 收敛浮层宽度，补正式视觉及联合验收            |
-| Tiptap 维护 | 本地候选未提交，待独立验收                     | fix/sender-tiptap-upgrade，基于 `53d32b2a7`                                                      | 旧版/升级版对照、生命周期、消费端及正式视觉   |
-| P5          | 待 P3、P4、Tiptap 维护及联合验收               | React Sender                                                                                     | 回调参数、StrictMode、SSR 与公开产物          |
-| P6          | 待 P3、P4、Tiptap 维护及联合验收，可与 P5 并行 | Angular Sender                                                                                   | 修正换行断言，验证 Zoneless、Forms 和公开产物 |
-| P7          | 待 P5、P6                                      | 注册、上传与附件                                                                                 | 三端外部载荷和实例隔离                        |
-| P8          | 待 P5、P6，可与 P7 并行                        | 共享语音与三端接入                                                                               | 共享 handler 所有权、模板事务与卸载联验       |
+| 阶段        | 状态                                           | 分支或交付                                                                                                          | 下一门槛                                      |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 阶段 0      | 集成参考已整理，联合验证有缺项                 | refactor/sender-core-state                                                                                          | 按各阶段重新拆分与验收                        |
+| P1          | 独立验收通过，已合入上游                       | refactor/sender-p1-core-rules，[PR #642](https://github.com/opentiny/tiny-robot/pull/642)                           | P2 基线已同步                                 |
+| P2          | 已 squash 合入 `7330958f1`                     | refactor/sender-p2-editor-core，[PR #644](https://github.com/opentiny/tiny-robot/pull/644)                          | P3、P4 均已包含 P2                            |
+| P3          | 已 squash 合入 `db1e0bbf0`                     | [PR #647](https://github.com/opentiny/tiny-robot/pull/647)，最终 HEAD `c100e318f`                                   | 新版本上复核结构化行为及联合验收              |
+| P4          | 已推送 `33a0ff7e9`，待复验                     | [refactor/sender-p4-adaptive-layout](https://github.com/SonyLeo/tiny-robot/tree/refactor/sender-p4-adaptive-layout) | 迁移 P3 基线、修裁剪、补视觉及联验            |
+| Tiptap 维护 | 已推送 `fb8908d7b`，待复验                     | [fix/sender-tiptap-upgrade](https://github.com/SonyLeo/tiny-robot/tree/fix/sender-tiptap-upgrade)                   | 提取五文件增量，重跑新基线完整矩阵            |
+| P5          | 待 P3、P4、Tiptap 维护及联合验收               | React Sender                                                                                                        | 回调参数、StrictMode、SSR 与公开产物          |
+| P6          | 待 P3、P4、Tiptap 维护及联合验收，可与 P5 并行 | Angular Sender                                                                                                      | 修正换行断言，验证 Zoneless、Forms 和公开产物 |
+| P7          | 待 P5、P6                                      | 注册、上传与附件                                                                                                    | 三端外部载荷和实例隔离                        |
+| P8          | 待 P5、P6，可与 P7 并行                        | 共享语音与三端接入                                                                                                  | 共享 handler 所有权、模板事务与卸载联验       |
 
 ### 分支与恢复信息
 
@@ -42,27 +42,37 @@
 - P1 工作树目录名为 `tiny-robot-sender-p1`，原基线为 `a940306456b7f61d1c0f52790b74b3705bb09e13`，实现提交为 `671d5827f36c27726e99c64b1813fcd5f58a6c67`。
 - P1 于 `2026-12-29T09:03:33Z` 合入，合入提交为 `3f73174af4418a19026f6cba8206ea90fb69af57`。
 - P2 工作树目录名为 `tiny-robot-sender-p2`，分支为 `refactor/sender-p2-editor-core`，基线为 P1 合入提交。PR #644 最终 HEAD 为 `a488d74995ee5471ba836a7d984b53f96c0b7e4b`，合入提交为 `7330958f1ce35942282a5d4e1d87a21a8e2f5c5a`。
-- P3 已包含 `robot/develop` 的 `53d32b2a7290becc03179c525af37556abeeef5e`。本地、origin 与 #647 的 HEAD 均为 `c100e318fc9d0bac5a646ed96a9f1fc02b420811`。
-- 原 P4 `refactor/sender-p4-shared-styles` 基于 `418c946f4`，本地 HEAD `bdef48384` 已含插槽修复，origin 仍为 `1d6b18510`。新候选 `refactor/sender-p4-adaptive-layout` 在 `53d32b2a7` 上有 34 个未暂存改动和 2 个新增 Less 文件，临时索引树 `dec9dfc3990b91a0fa030b8999d863ba96c08f29`。只检出分支 HEAD 无法恢复这份候选。
+- P3 [#647](https://github.com/opentiny/tiny-robot/pull/647) 于 `2026-12-31T09:30:55Z` 获批后 squash 合入 `db1e0bbf02a196a79cff7767e844f6f2e3993e09`，即本轮 `robot/develop`。最终 HEAD `c100e318fc9d0bac5a646ed96a9f1fc02b420811` 与合入提交的源码树均为 `bc7fec642ad72ce981d6bca9419bed5627f1996e`。[CI 52931511568](https://github.com/opentiny/tiny-robot/actions/runs/52931511568) 对应最终 HEAD，含正式视觉，已成功。原分支 `refactor/sender-p3-structured-editor` 已不在 origin 的实时分支列表中。直接从 develop 取 P3，不重放旧提交。
+- P4 使用 `origin/refactor/sender-p4-adaptive-layout` 的 `33a0ff7e9a443888025e0bce49beca79c0c3e1cf`，源码树 `03db4abb7a7bb5a284210d0801730dadff3f6b0c` 与最近独立复验一致。旧分支 `refactor/sender-p4-shared-styles` 的远端 `1d6b18510` 仅作历史参考。
+- Tiptap 使用 `origin/fix/sender-tiptap-upgrade` 的 `fb8908d7b5938d70817542beae277e9c9ad02d97`，源码树 `11c31547a5fa723eeee08358c7daf04485c7a2d6` 与交付快照一致。两个候选同以 `53d32b2a7290becc03179c525af37556abeeef5e` 为父提交，均早于 #647。核对时本地、跟踪引用与远端同名分支一致，工作树干净，均未查到对应上游 PR。
 - 原 P1 提取参考为 `e3bf49080379c8365e75366b5b2a290b6cae1dbb`。原共享编辑器提交为 `92d6dd10ee68fdbc1af86a5502f7fb58cdab0c4d`，其 37 个改动路径同时包含 React、Angular 等后续范围。按路径与代码块提取 P2。
 
 以上工作树均放在主仓库同级目录。换机器后按本机工作区选择路径，先查询现有分支和 worktree，再通过 `git worktree add <本机绝对路径> <分支>` 创建所需工作树并核对注册。文中仓库文件路径均相对其所属工作树根目录解析。集成参考通过 `origin/refactor/sender-core-state` 获取，其中文档也可通过 `git show origin/refactor/sender-core-state:<仓库内路径>` 读取。
 
-本文件和已提交的 Spec、决策、实现可从远端恢复。原始完整日志保存在各 worktree 的 `.temp` 中，本文件持久保存命令、观测结果、失败记录、必要摘录及 GitHub CI 链接。完整本地日志另行备份的状态为待处理。
+已提交的 Spec、决策、实现和进度可从远端恢复。新机器可直接读取[启动提示词](../sender-handoff/START-HERE.md)。[离线交接包](../sender-handoff/Sender-Handoff.zip)保留 2026-12-31 上传前的快照，当前分支已含进度增量，无需重复应用包内补丁。原始完整日志保存在各 worktree 的 `.temp` 中，本文件持久保存命令、观测结果、失败记录、必要摘录及 GitHub CI 链接。完整本地日志另行备份的状态为待处理。
 
 ## 3. 当前交接 · Tiptap 维护与 P3+P4 联合验收
 
-P3 #647 已获批准，尚未合入。P4 统一布局适配保留了插槽修复。上轮联合试算使用 P3 的 `45dc4afb3` 和基于 `53d32b2a7` 的 P4 候选，额外探针复现正文误删、禁用后仍可更改下拉值及窄屏浮层越界。上述结果仅对应旧快照，需复核 P3 后续修复，补齐 P4 和联合候选的正式视觉。P3、P4 独立及联合验收均暂缓，P5/P6 暂不准入。共享编辑器依据集成分支的 `0008-sender-shared-editor-and-framework-adapters.md`，上游同号文件为 i18n 决策。
+P1–P3 已合入。P4 的首次打开宽度已修复，短容器末项不可点、宿主独立缩放后仍用旧宽度和长标签选中后箭头被裁剪仍待修复。P4 和 Tiptap 均已推送，尚缺包含 P3 的新版独立和联合验收。P5/P6 暂不准入。共享编辑器依据集成分支的 `0008-sender-shared-editor-and-framework-adapters.md`，上游同号文件为 i18n 决策。
+
+### 新机器执行顺序
+
+1. 用 Git 定位主仓库、common dir、各工作树与分支，核对 robot、origin 后重新查询 develop、两个候选及 PR。正式分支尚未迁移时，从干净入口建立独立的同级 detached 工作树做新基线试算。每个工作树独立安装依赖。未经本轮授权不得重写提交、推送、创建 PR 或处理评审线程。由用户手动派发单个实现者，主负责人核对实际差异与证据。
+2. 从包含 #647 的同一上游分别提取 Tiptap 与 P4 增量。Tiptap 先核对三份清单和两个新增测试文件，P4 在保留 P3 行为的前提下处理六处冲突与三项裁剪遗留。两项可独立复验。正式分支尚在旧基线，试算结果和正式提交必须分开记录。
+3. Tiptap 独立验收后，在同一版本上重建联合候选。上游已含 P3，只附加尚未合入的增量。复验两份 Vue Sender 共享 E2E、完整 CT、应用、跨框架构建和测试、真实安装消费及 Linux AMD64 正式视觉。P3 后续修复复核、P4 与 Tiptap 独立验收及联合验收全部完成后，P5/P6 才可并行。P7/P8 等待 P5/P6。
+4. 旧机器的原始日志和临时索引不在 Git 内。以下验收历史保留逐项证据摘要。旧提示词里的未提交状态、临时工作树、旧分支和合入顺序均为历史信息，不能据此重做已合入阶段。
 
 ### Tiptap 版本维护验证 · 2026-12-31
 
-本步骤属于 P2 共享编辑器基础的后续维护，可与 P3/P4 独立复审并行。`fix/sender-tiptap-upgrade` 工作树已有 21 处依赖声明升级到 `3.30.5`，含模板监听清理、延迟聚焦改动和新增生命周期测试，尚未提交或独立验收。该工作树另有 `packages/components/src/vanilla/theme/defaults.css` 差异，交付前需核对来源及范围。Tiptap 维护通过独立验收后，须在该版本上重建 P3+P4 联合候选。P3、P4 各自验收和联合验收均通过后方可启动 P5/P6。
+本步骤属于 P2 后续独立维护。`fb8908d7b` 相对 `53d32b2a7` 为 7 文件、+303 / −23，包含三份清单、两处生命周期兼容改动、`SenderTemplateLifecycle.spec.ts` 与 `fixtures/SenderTemplateLifecycle.fixture.vue`。未包含 vanilla/theme/defaults.css 或其他无关改动。旧基线验证详见第 4 节「Tiptap 远端交付与 A/B/C 验证矩阵」。
 
 - [#487](https://github.com/opentiny/tiny-robot/pull/487) 仍为面向 release/v1.0.x 的草稿。其 `bf0fd01ff` 将 Vue 的 12 项 Tiptap 依赖从 3.17.1 升至 3.30.5 并停止旧模板监听。在 develop 的 `53d32b2a7` 上，需一起处理 packages/core、packages/components、packages/test 的 package.json，分别有 9、10、2 处声明，共 12 个不同的包。以 3.30.5 为对照候选，落地前复核维护版本及 peer 要求。P5/P6 提取集成参考时同步更新 React 和 Angular 的旧版本。
-- P3 的 `45dc4afb3` 已按实例停止 TemplateBlock 的 watch，并对延迟聚焦检查 isDestroyed。若升级先于 P3 合入，需在升级 PR 补齐 develop 缺少的清理并防止后续重复迁移。用同一个模板 Ref 卸载、更新、重建并再更新，验证旧实例无写入或抢焦点，新实例仅生效一次，另一实例不受影响。覆盖自定义挂载和多轮重建。
+- #647 已先合入。保留 Vue `extensions/template/block/extension.ts` 的 `storage.stop/onDestroy` 和 Core `editor/structured/template/commands.ts` 的 `isDestroyed` 及重新取节点逻辑，不恢复旧 Vue commands.ts。只取 `packages/{core,components,test}/package.json` 和两份新增生命周期测试，临时索引在 `db1e0bbf0` 上应用并检查成功，5 文件、+291 / −21，树 `cf5405fed6cd569cc2c42611b2df7f09e6ab9db1`。这是试算，尚未运行该树。
 - 同一源码分别跑旧版与候选版的 Core、Vue、Sender CT、共享及应用 E2E、正式视觉和发布包消费。使用干净 Chat 消费项目核对 npm 与 pnpm 实装解析、类型、构建、浏览器交互及已知公告修复状态。#487 的 release CI 和历史审计仅作对照。没有新版联合证据前不据此放行。
 
-### Sender Tiptap 升级与验证提示词
+### Sender Tiptap 升级与验证提示词（开工原文，已归档）
+
+以下内容用于追溯原始测试要求。分支与 SHA、是否合入、交付增量以本节上方的新机器执行顺序和第 4 节最新验收记录为准。
 
 ````markdown
 # TinyRobot Sender · Tiptap 升级与兼容性验证
@@ -452,6 +462,108 @@ P4 正式分支本地 HEAD 的源码树等于上一轮 `b6a650fe5`，直接与�
 - `node .temp/joint-53/core.cjs` 对 Core 构建产物退出 1，1 文件 1/5/0，见 coreProbe.log。重复 ID 两例、跨字段一例、emoji 两例失败。probe.cjs 和 compare.cjs 为浏览器观测，probe.log 及 compare-p3.log、compare-p4-adaptive.log、compare-joint-53-review.log 各退出 0，表示完成采样。duplicate.cjs 两次因临时脚本变量重名退出 1，未执行用例。修正后的 probe2.cjs 在 P4 和联合产物均退出 0，详见 probe2-p4-adaptive.log 和 probe2-joint-53-review.log。联合 `node .temp/joint-53/pasteReady.cjs` 退出 0，粘贴选区对照 1 文件 30/0/0，见 pasteReady.log。
 - P4 和联合分别运行 `pnpm test:visual:docker visual/specs/chat-core.visual.spec.ts --project=vue --grep 'sender/'` 均退出 1，Docker 缺失，0 文件 0/0/0，adaptive3.log、visual.log。14 张 PNG、2 项 pendingBaseline，零阈值、包含抗锯齿，未改 mask。须由对应新提交的 Linux AMD64 正式视觉补验。
 - 阶段及联合快照的 Git 空白检查退出 0。修复后复验对应单测、完整 Sender CT、构建、跨框架矩阵、应用与包消费。先处理 P3 正文问题，再接收 P4 宽度修复并重建联合候选。P5/P6 暂不准入。
+
+### P4 窄屏浮层修复独立复审 · 2026-12-31
+
+`refactor/sender-p4-adaptive-layout` 基线与 HEAD 均为 `53d32b2a7`，临时树 `03db4abb7a7bb5a284210d0801730dadff3f6b0c`。相对上次 `dec9dfc39` 为 9 文件、+146 / −18，相对基线 41 文件、+1403 / −1229。交付方 `.temp/sender-p4-popup-fix/implementation.patch` 在独立临时索引中反向应用后与 HEAD 一致。复验前后树相同，暂存区、工作区、完整树空白检查均退出 0。交付方公开包窄屏 CT 2 文件 5/0/0，原全量 CT 启动早于最后一次 Mention 改动，以下为最终快照独立复验。
+
+原静态窄屏宽度用例已覆盖。以下三项在 Chromium 的 Vue 发布产物中复现，影响 TemplateSelect。上游同基线对照也存在裁剪和长标签问题。此次 P4 新增宽度计算只在定位时生效，动态宿主还需补验。
+
+1. **高，末项不可点击。** `packages/components/src/sender/extensions/template/select/template-select-view.vue:144–160` 只使用 availableWidth，`packages/styles/src/components/sender.less:803–808` 限高 320px。375×260 视口挂 body 或 340×260 的裁剪宿主，12 项菜单 y=135–455，滚动到最大值 136 后末项仍在 y=412–449，指针无法命中。按最终放置侧的 availableHeight 限高并保留内部滚动。仅浏览器内试设 110px 后末项可点击，读取到 v11TAIL。
+2. **中，宿主缩放后仍用旧宽度。** 同一 Vue 文件第 144–160 行，375px 视口内只把打开中的 appendTo 容器从 340px 缩到 160px，菜单仍为 x=8–332，超出 172px。派发窗口 resize 后才变为 x=8–152。恢复容器宽度也未同步。监听实际裁剪容器尺寸变化，关闭及卸载时清理。
+3. **中，长标签选中后箭头被裁掉。** `packages/styles/src/components/sender.less:585–620`，375px 视口选中长标签，编辑区可用 335px，触发器约 1770px。限制触发器宽度，允许文本收缩省略，保留图标。浏览器内试验后触发器宽 327px，箭头在 x=333–345，提交仍为 v0TAIL。现有 `SenderTemplateSelect.spec.ts:12–44` 选中后只检查关闭及值，需补真实几何和可达性断言。
+
+独立日志位于 P4 工作树 `.temp/p4-popup-main/`，命令见各日志首行和 run.ps1，退出码见 build.txt、ct.txt、extra.txt。计数依次为文件数、通过/失败/跳过。构建及安装无用例计数。
+
+- Styles build、test 退出 0，8 个 CSS 产物及 1 文件 7/0/0，见 styles.log、styleTests.log。Vue build、pnpm type-check、CT type-check:ct 各退出 0，见 vue.log、vueTypes.log、types.log。
+- Sender CT 24 文件 418/0/0，Vue 共享 sender.e2e.spec.ts 1 文件 8/0/0，应用 src/sender/specs 8 文件 15/0/0，均退出 0，见 ct.log、shared.log、app.log。pnpm test:package-install 和 pnpm test:multi-framework:tarballs 均退出 0，含 npm、pnpm 实装与 6 个 tarball，见 pack.log、tarballs.log。
+- `node .temp/p4-popup-main/isolated.cjs .` 和以同基线原版工作树为参数的对照各退出 0，见 p4-isolated.log 和 upstream-isolated.log。退出码只表示采样完成。前期 compare.cjs 在场景间保留了限高试验样式，短视口结论仅采用清理样式后的 isolated.cjs。probe.log 另记录百分比及固定宽度、视口切换和卸载观测。修复派单见 fix-prompt.md。
+- `pnpm test:visual:docker visual/specs/chat-core.visual.spec.ts --project=vue --grep 'sender/'` 退出 1，缺 Docker，0 文件 0/0/0，见 visual.log。保留 14 张 PNG 和 action-states 亮暗两项 pendingBaseline。须在修复后的实际提交补 Linux AMD64 正式视觉。
+- P3 `c100e318f` 与本树重叠 13 文件。临时索引三方应用有 6 个冲突文件，涉及 Mention 列表、扩展与定位插件、Suggestion 扩展、TemplateSelect NodeView 和 SenderTemplateSelect.spec.ts。保留 P3 行为、禁用防护和 P4 定位与样式。未生成联合验收结果。修复后复跑上述矩阵和新增公开包 CT。Tiptap 验收后再以同版本联验。P4 暂不通过，P5/P6 暂不准入。
+
+### Tiptap 远端交付与 A/B/C 验证矩阵 · 2026-12-31
+
+**验收状态**　[升级提交 fb8908d7b](https://github.com/SonyLeo/tiny-robot/commit/fb8908d7b5938d70817542beae277e9c9ad02d97) 已推送，旧基线的销毁回归有修复证据。暂不判定升级独立验收或 P3+P4 联合验收通过。上游已纳入 #647，新基线的测试、两项禁用写入、显式浮动宿主鼠标命中与正式视觉均需复核。
+
+**证据来源**　交付方在 `53d32b2a7290becc03179c525af37556abeeef5e` 上完成 A/B/C 对照。A 为旧依赖加相同探针，工作树名 `tiny-robot-sender-tiptap-baseline`。B 为同一生产源码只升依赖，C 为升级加兼容修复，两者共用 `tiny-robot-sender-tiptap-upgrade` 及 B 的安装。C 对应 `origin/fix/sender-tiptap-upgrade` 的 `fb8908d7b5938d70817542beae277e9c9ad02d97`，`snapshot.txt` 中实测树和补丁复原树均为 `11c31547a5fa723eeee08358c7daf04485c7a2d6`。主负责人独立核对远端 SHA、提交差异、源码树、同基线增量试算及原始输出，未把交付方运行标作独立重跑。
+
+原始记录相对升级工作树 `.temp/sender-tiptap-upgrade/`，包括 `progress.md`、`review.md`、`validation.md`、`dependencies.md` 和 A、B、C 分组日志。后续完成项以 `C/browser-matrix.log` 的 EXIT、同名 `.exit` 及测试日志末尾为准。表中斜杠为通过/失败/跳过，未提供用例数的构建或类型命令记为不适用。消费脚本名称仅标识旧机器证据，不是仓库命令。共享矩阵按分项执行，不能计作新版联合候选已运行。
+
+**旧基线浏览器结果**　截至 2026-12-31 09:58:19 UTC，C 最后一项共享 E2E 已退出 0。A 定向 CT 171/15/0、Sender 全量 409/5/0，失败均属于生命周期用例。B 仅升级后，同一生命周期组 0/15/0。C 单跑生命周期 15/0/0，定向 CT 186/0/0，Sender 414/0/0，Chat 249/0/0，应用 E2E 14/0/0，共享 E2E 159/0/0。A、C 的共享 E2E 各含 Vue Sender 1 文件 8 项。重复运行和子集计数不累加。
+
+#### 关键结论与复验条件
+
+- **高，旧监听。** `packages/components/src/sender/extensions/template/block/extension.ts:29`。 用同一模板 Ref 挂载、打开下拉、卸载后在空窗期更新，B 仍访问已销毁实例的 commands 一次。**中，延迟聚焦。** `packages/components/src/sender/extensions/template/commands.ts:129`。 A、B 两实例共用 Ref，替换模板并在同轮更新卸载其中一个，旧聚焦任务仍可访问 dispatch/focus。旧依赖也复现，不应把两项都归因于 3.30.5。C 按实例清理监听和判断 isDestroyed 后，相同有效探针 15/15。原位改 label 的早期观察未稳定复现，最终 A/C 公开包探针都刷新为 Renamed。
+- **依赖与实装。** Core 9、Vue 10（含两个可选菜单）、Test 2 处声明，12 个不同包。A 和 C 用 CLI Chat 模板分别进行干净 npm 与 pnpm 严格 peer 安装、类型、构建和 Chromium 消费。A 首次缺 markdown-it peer，补足公开 peer 后重跑通过。C 两种安装中 Vue 与 Core 解析到同一份 @tiptap/core 与 @tiptap/pm/state，核查的 Tiptap 版本均为 3.30.5。按交付方核对的公开范围，3.30.5 覆盖 [GHSA-j95f-988m-3j2f](https://github.com/advisories/GHSA-j95f-988m-3j2f) 和 [GHSA-cp6q-959q-f8rh](https://github.com/advisories/GHSA-cp6q-959q-f8rh) 的修复版本。新候选须用实装树重新证明。
+- **旧基线共同问题。** 先展开菜单，再切换 disabled，等根节点出现 `is-disabled` 后点击选项并比较文档 JSON。两轮 `contenteditable` 仍为 `true`。 A/C 补充探针各 4/2/0，禁用后已打开的 Mention、Suggestion 均可继续写入。显式将 Select 的 appendTo 指向 `[data-tr-floating-overlay-host]` 时，宿主 pointer-events 为 none，菜单中心命中 tr-sender-footer，键盘可选。该观测未计入上述两条失败。真实 Chat 默认浮动挂载在 390×844 亮暗主题均可命中，菜单矩形为 (152, 679, 160, 123)。复核时分别覆盖显式挂载、默认挂载与禁用后鼠标和键盘选择。
+- **验证边界。** A/C 的 Core 覆盖率同为语句 95.95%、分支 89.13%、函数 98.32%、行 97.22%。A 首次 CT 类型因 fixture 的可选 options 未收窄退出 2，修正后见 ct-types-matched.log。B 仅列与 C 匹配的有效生命周期探针，省略调试轮。C 初次 Prettier 退出 1，最终 7 文件格式和 4 文件 ESLint 均通过。Docker 缺失，正式视觉未启动。比较阈值为 0，计入抗锯齿，原 14 张 PNG 与 action-states 亮暗两项 pendingBaseline 不变。旧基线只有 sender.e2e.spec.ts，#647 合入后的 sender-structured.e2e.spec.ts 必跑。
+- **下一步。** 在最新 develop 重建五文件候选并验证相同 Ref 三轮重建、双实例、待聚焦销毁、body、自定义、浮动宿主及 ShadowRoot。随后与 P4 同版本联验。P5 的 core/pm/react 和 P6 的 core/pm 只能采用已验收版本。
+
+#### A · 旧版 3.17.1 加同一测试
+
+| 实际命令                                                                                                                                                       | 退出码 | 结果                                                                                   | 日志                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------- | -------------------------------- |
+| `pnpm install --no-frozen-lockfile --package-import-method=copy`                                                                                               | 0      | 不适用                                                                                 | `A/install.log`                  |
+| `pnpm build:multi-framework`                                                                                                                                   | 0      | 不适用                                                                                 | `A/build-multi-framework.log`    |
+| `pnpm -F @opentiny/tiny-robot-core type-check`                                                                                                                 | 0      | 不适用                                                                                 | `A/core-types.log`               |
+| `pnpm type-check`                                                                                                                                              | 0      | 不适用                                                                                 | `A/vue-types.log`                |
+| `pnpm -F tiny-robot-test type-check:ct`                                                                                                                        | 0      | 不适用                                                                                 | `A/ct-types-matched.log`         |
+| `pnpm -F @opentiny/tiny-robot-chat type-check`                                                                                                                 | 0      | 不适用                                                                                 | `A/chat-types.log`               |
+| `pnpm -F @opentiny/tiny-robot-chat test`                                                                                                                       | 0      | 20 文件，228/0/0                                                                       | `A/chat-unit.log`                |
+| `pnpm -F @opentiny/tiny-robot-cli test`                                                                                                                        | 0      | 3 文件，44/0/0                                                                         | `A/cli-unit.log`                 |
+| `pnpm -F tiny-robot-test test:ct SenderTemplateBlock SenderTemplateSelect SenderIsolation SenderTemplateLifecycle --workers=1 --repeat-each=3 --reporter=list` | 1      | 5 文件，171/15/0                                                                       | `A/ct-targeted.log`              |
+| `pnpm -F tiny-robot-test test:ct component/sender --workers=4 --reporter=list`                                                                                 | 1      | 25 文件，409/5/0                                                                       | `A/ct-sender.log`                |
+| `pnpm -F tiny-robot-test test:ct component/chat --workers=2 --reporter=list`                                                                                   | 0      | 23 文件，249/0/0                                                                       | `A/ct-chat.log`                  |
+| `pnpm -F tiny-robot-test test:e2e src/sender/specs --workers=1 --reporter=list`                                                                                | 0      | 8 文件，14/0/0                                                                         | `A/e2e-sender.log`               |
+| `pnpm test:multi-framework:guards`                                                                                                                             | 0      | 1 文件，5/0/0                                                                          | `A/shared-guards.log`            |
+| `pnpm test:multi-framework:unit`                                                                                                                               | 0      | Styles 1 文件 6/0/0，Core 19 文件 251/0/0，React 13 文件 47/0/0，Angular 7 文件 15/0/0 | `A/shared-unit.log`              |
+| `pnpm test:multi-framework:tarballs`                                                                                                                           | 0      | 6 个包，入口、类型及运行时隔离                                                         | `A/shared-tarballs.log`          |
+| `pnpm -F tiny-robot-test test:multi-framework --reporter=list`                                                                                                 | 0      | 23 文件，159/0/0                                                                       | `A/shared-e2e.log`               |
+| `pnpm test:release-scripts`                                                                                                                                    | 0      | 5 文件，32/0/0                                                                         | `A/release-scripts.log`          |
+| `pnpm test:package-install`                                                                                                                                    | 0      | npm、pnpm 安装及关闭自动 peer 的 Core 消费                                             | `A/package-install.log`          |
+| `Git Bash scripts/visual-test.sh visual/specs/chat-core.visual.spec.ts --project=vue --grep 'sender/'`                                                         | 1      | Docker 缺失，0 文件，未执行视觉用例                                                    | `A/visual-git-bash.log`          |
+| `node run-chat-consumers.mjs WORKTREE OUTPUT TIPTAP_VERSION`                                                                                                   | 0      | npm 与 pnpm 的真实 Chat 类型、构建、浏览器                                             | `A/chat-consumers-strict.log`    |
+| `node check-chat-consumer.mjs WORKTREE CONSUMER comparison`                                                                                                    | 1      | 1 个探针，4/2/0，禁用后仍可写入                                                        | `A/comparison-browser-final.log` |
+
+#### B · 只升依赖至 3.30.5，保留旧生产逻辑
+
+| 实际命令                                                                                              | 退出码 | 结果           | 日志                          |
+| ----------------------------------------------------------------------------------------------------- | ------ | -------------- | ----------------------------- |
+| `pnpm install --no-frozen-lockfile --package-import-method=copy`                                      | 0      | 不适用         | `B/install.log`               |
+| `pnpm build:multi-framework`                                                                          | 0      | 不适用         | `B/build-multi-framework.log` |
+| `pnpm -F @opentiny/tiny-robot-core type-check`                                                        | 0      | 不适用         | `B/core-types-3.log`          |
+| `pnpm type-check`                                                                                     | 0      | 不适用         | `B/vue-types-3.log`           |
+| `pnpm -F tiny-robot-test type-check:ct`                                                               | 0      | 不适用         | `B/ct-types-3.log`            |
+| `pnpm -F tiny-robot-test test:ct SenderTemplateLifecycle --workers=1 --repeat-each=3 --reporter=list` | 1      | 1 文件，0/15/0 | `B/ct-lifecycle-3.log`        |
+
+#### C · 3.30.5 加兼容修复和正式回归
+
+| 实际命令                                                                                                                                                       | 退出码 | 结果                                                                                   | 日志                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------- | -------------------------------- |
+| `沿用 B 安装`                                                                                                                                                  | 沿用 B | 同一安装，未重复执行                                                                   | `B/install.log`                  |
+| `pnpm build:multi-framework`                                                                                                                                   | 0      | 不适用                                                                                 | `C/build-multi-framework.log`    |
+| `pnpm -F @opentiny/tiny-robot-core type-check`                                                                                                                 | 0      | 不适用                                                                                 | `C/core-types.log`               |
+| `pnpm type-check`                                                                                                                                              | 0      | 不适用                                                                                 | `C/vue-types.log`                |
+| `pnpm -F tiny-robot-test type-check:ct`                                                                                                                        | 0      | 不适用                                                                                 | `C/ct-types.log`                 |
+| `pnpm -F @opentiny/tiny-robot-chat type-check`                                                                                                                 | 0      | 不适用                                                                                 | `C/chat-types.log`               |
+| `pnpm -F @opentiny/tiny-robot-chat test`                                                                                                                       | 0      | 20 文件，228/0/0                                                                       | `C/chat-unit.log`                |
+| `pnpm -F @opentiny/tiny-robot-cli test`                                                                                                                        | 0      | 3 文件，44/0/0                                                                         | `C/cli-unit.log`                 |
+| `pnpm -F tiny-robot-test test:ct SenderTemplateBlock SenderTemplateSelect SenderIsolation SenderTemplateLifecycle --workers=1 --repeat-each=3 --reporter=list` | 0      | 5 文件，186/0/0                                                                        | `C/ct-targeted.log`              |
+| `pnpm -F tiny-robot-test test:ct component/sender --workers=4 --reporter=list`                                                                                 | 0      | 25 文件，414/0/0                                                                       | `C/ct-sender.log`                |
+| `pnpm -F tiny-robot-test test:ct component/chat --workers=2 --reporter=list`                                                                                   | 0      | 23 文件，249/0/0                                                                       | `C/ct-chat.log`                  |
+| `pnpm -F tiny-robot-test test:e2e src/sender/specs --workers=1 --reporter=list`                                                                                | 0      | 8 文件，14/0/0                                                                         | `C/e2e-sender.log`               |
+| `pnpm test:multi-framework:guards`                                                                                                                             | 0      | 1 文件，5/0/0                                                                          | `C/shared-guards.log`            |
+| `pnpm test:multi-framework:unit`                                                                                                                               | 0      | Styles 1 文件 6/0/0，Core 19 文件 251/0/0，React 13 文件 47/0/0，Angular 7 文件 15/0/0 | `C/shared-unit.log`              |
+| `pnpm test:multi-framework:tarballs`                                                                                                                           | 0      | 6 个包，入口、类型及运行时隔离                                                         | `C/shared-tarballs.log`          |
+| `pnpm -F tiny-robot-test test:multi-framework --reporter=list`                                                                                                 | 0      | 23 文件，159/0/0                                                                       | `C/shared-e2e.log`               |
+| `pnpm test:release-scripts`                                                                                                                                    | 0      | 5 文件，32/0/0                                                                         | `C/release-scripts.log`          |
+| `pnpm test:package-install`                                                                                                                                    | 0      | npm、pnpm 安装及关闭自动 peer 的 Core 消费                                             | `C/package-install.log`          |
+| `Git Bash scripts/visual-test.sh visual/specs/chat-core.visual.spec.ts --project=vue --grep 'sender/'`                                                         | 1      | Docker 缺失，0 文件，未执行视觉用例                                                    | `C/visual-git-bash.log`          |
+| `node run-chat-consumers.mjs WORKTREE OUTPUT TIPTAP_VERSION`                                                                                                   | 0      | npm 与 pnpm 的真实 Chat 类型、构建、浏览器                                             | `C/chat-consumers.log`           |
+| `node check-chat-consumer.mjs WORKTREE CONSUMER comparison`                                                                                                    | 1      | 1 个探针，4/2/0，禁用后仍可写入                                                        | `C/comparison-browser-final.log` |
+| `pnpm -F tiny-robot-test test:ct SenderTemplateLifecycle --workers=1 --repeat-each=3 --reporter=list`                                                          | 0      | 1 文件，15/0/0                                                                         | `C/ct-lifecycle-current.log`     |
+| `pnpm exec prettier --check <7 个改动文件>`                                                                                                                    | 0      | 7 文件                                                                                 | `C/prettier-final.log`           |
+| `pnpm exec eslint <4 个 TS/Vue 文件>`                                                                                                                          | 0      | 4 文件                                                                                 | `C/eslint-final.log`             |
 
 ### 阶段 0 集成参考 · 2026-12-28
 
